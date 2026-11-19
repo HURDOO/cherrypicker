@@ -1,0 +1,58 @@
+// Web Mercator helpers for the slippy-tile map in the nearby store view.
+
+export const TILE_SIZE = 256;
+
+export interface WorldPoint {
+    x: number;
+    y: number;
+}
+
+export const toWorldPoint = (latitude: number, longitude: number, zoom: number): WorldPoint => {
+    const scale = TILE_SIZE * 2 ** zoom;
+    const sin = Math.sin(latitude * Math.PI / 180);
+    return {
+        x: (longitude + 180) / 360 * scale,
+        y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * scale,
+    };
+};
+
+export interface VisibleTile {
+    key: string;
+    x: number;
+    y: number;
+    zoom: number;
+    // Offset of the tile's top-left corner from the view centre, in pixels.
+    left: number;
+    top: number;
+}
+
+export const getVisibleTiles = (
+    center: WorldPoint,
+    zoom: number,
+    halfWidth: number,
+    halfHeight: number,
+): VisibleTile[] => {
+    const tileCount = 2 ** zoom;
+    const minX = Math.floor((center.x - halfWidth) / TILE_SIZE);
+    const maxX = Math.floor((center.x + halfWidth) / TILE_SIZE);
+    const minY = Math.max(0, Math.floor((center.y - halfHeight) / TILE_SIZE));
+    const maxY = Math.min(tileCount - 1, Math.floor((center.y + halfHeight) / TILE_SIZE));
+    const tiles: VisibleTile[] = [];
+    for (let y = minY; y <= maxY; y += 1) {
+        for (let x = minX; x <= maxX; x += 1) {
+            const wrappedX = ((x % tileCount) + tileCount) % tileCount;
+            tiles.push({
+                key: `${zoom}/${x}/${y}`,
+                x: wrappedX,
+                y,
+                zoom,
+                left: x * TILE_SIZE - center.x,
+                top: y * TILE_SIZE - center.y,
+            });
+        }
+    }
+    return tiles;
+};
+
+export const formatDistance = (meters: number) =>
+    meters < 1000 ? `${Math.round(meters)}m` : `${(meters / 1000).toFixed(1)}km`;

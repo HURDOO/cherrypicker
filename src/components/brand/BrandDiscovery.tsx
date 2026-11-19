@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, CreditCard, Search, X } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronDown, ChevronRight, CreditCard, MapPin, Search, X } from 'lucide-react';
 import clsx from 'clsx';
 import { BrandLogo } from '@/components/design-lab/BrandLogo';
 import { HIDE_BOTTOM_NAV_ATTRIBUTE, useIsBottomNavVisible } from '@/components/layout/BottomNav';
@@ -254,6 +255,13 @@ export function BrandDiscovery(props: BrandDiscoveryProps) {
             {!isSearching && (
                 <div className="-mx-5 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     <div role="tablist" aria-label="브랜드 범위" className="flex w-max gap-2">
+                        <Link
+                            href="/map"
+                            className="flex h-10 items-center gap-1 rounded-full border border-slate-200 bg-white px-4 text-[13px] font-black text-slate-700"
+                        >
+                            <MapPin className="h-4 w-4 text-blue-600" />
+                            내 주변
+                        </Link>
                         <button
                             type="button"
                             role="tab"
