@@ -561,7 +561,8 @@
 - 진행 기록 (2026-11-19):
   - 구현: `src/lib/nearby-stores.ts`, `src/app/api/nearby-stores/route.ts`, `src/utils/mapProjection.ts`, `src/components/map/NearbyStoreMap.tsx`, `src/app/map/page.tsx`, 홈 진입 버튼 `src/components/brand/BrandDiscovery.tsx`, `.env.example`.
   - 검증: 회귀 테스트 13개를 더해 `npm test`(101개 파일, 983개), `npm run lint`, `npm run build` 통과. 로컬 catalog 사본 DB의 production 서버(3190, 예시 매장)와 headless Chrome(Android UA 390px, 1280px, 강남역 위치 주입)에서 지도 타일·핀 7개·필터(GS25 2곳)·목록, 첫 설정을 마친 게스트의 홈 '내 주변' → 지도 → GS25 핀 → `/?brand=gs25` GS25 추천 화면, 가로 넘침 없음을 확인했다. 새 게스트는 기존 규칙대로 첫 설정으로 간다.
-  - 남은 일: 카카오 키로 실제 매장 확인, 실기기 확인(사용자). 브랜드 화면의 '뒤로'는 지도가 아니라 홈으로 간다.
+  - 실제 데이터 (2026-11-21): 사용자가 발급한 카카오 REST 키(로컬 `.env.local`에만 둠)로 강남역 45곳(상한, CU 10·GS25 14·세븐일레븐 18·이마트24 2, 미판별 need&buy 1), 서울시청 38곳, 부산 서면 32곳을 받았고 모두 500m 안이다. 390px 화면에서 실제 핀·필터·목록과 목록 CU → `/?brand=cu`를 확인했다.
+  - 남은 일: 실기기 위치 권한·지도 끌기 확인(사용자), 운영 환경 키 설정(승인 후). 강남역처럼 매장이 몰린 곳은 핀이 겹친다. 브랜드 화면의 '뒤로'는 지도가 아니라 홈으로 간다.
 
 ## [x] TASK-08 — 확실한 삭제 감지 후보를 자동 만료
 
