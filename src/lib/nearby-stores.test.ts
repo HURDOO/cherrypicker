@@ -68,10 +68,13 @@ describe('parseKakaoPlaces', () => {
 describe('fetchKakaoConvenienceStores', () => {
     const place = (id: string) => ({ id, place_name: `GS25 ${id}`, x: '127', y: '37.5', distance: '10' });
 
-    it('pages until Kakao reports the end and sends the key as a header', async () => {
+    it('fetches the remaining pages after the first and sends the key as a header', async () => {
         const fetchImpl = vi.fn()
-            .mockResolvedValueOnce(Response.json({ documents: [place('a')], meta: { is_end: false } }))
-            .mockResolvedValueOnce(Response.json({ documents: [place('b')], meta: { is_end: true } }));
+            .mockResolvedValueOnce(Response.json({
+                documents: [place('a')],
+                meta: { is_end: false, pageable_count: 20 },
+            }))
+            .mockResolvedValueOnce(Response.json({ documents: [place('b'), place('a')], meta: { is_end: true } }));
         const stores = await fetchKakaoConvenienceStores(
             { latitude: 37.5, longitude: 127 },
             'test-key',
@@ -84,7 +87,21 @@ describe('fetchKakaoConvenienceStores', () => {
         expect(url).toContain('x=127');
         expect(url).toContain('y=37.5');
         expect(url).not.toContain('test-key');
+        expect(fetchImpl.mock.calls[1][0]).toContain('page=2');
         expect(init.headers).toEqual({ Authorization: 'KakaoAK test-key' });
+    });
+
+    it('stops at three pages', async () => {
+        const fetchImpl = vi.fn().mockImplementation(async () => Response.json({
+            documents: [],
+            meta: { is_end: false, pageable_count: 45 },
+        }));
+        await fetchKakaoConvenienceStores(
+            { latitude: 37.5, longitude: 127 },
+            'test-key',
+            fetchImpl as unknown as typeof fetch,
+        );
+        expect(fetchImpl).toHaveBeenCalledTimes(3);
     });
 
     it('throws when Kakao rejects the request', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TILE_SIZE, formatDistance, getVisibleTiles, toWorldPoint } from './mapProjection';
+import { TILE_SIZE, formatDistance, fromWorldPoint, getVisibleTiles, toWorldPoint } from './mapProjection';
 
 describe('toWorldPoint', () => {
     it('matches the standard slippy tile index', () => {
@@ -11,6 +11,15 @@ describe('toWorldPoint', () => {
 
     it('puts the origin at the centre of the world', () => {
         expect(toWorldPoint(0, 0, 0)).toEqual({ x: 128, y: 128 });
+    });
+});
+
+describe('fromWorldPoint', () => {
+    it('inverts toWorldPoint at fractional zoom', () => {
+        const point = toWorldPoint(37.4979, 127.0276, 16.4);
+        const location = fromWorldPoint(point, 16.4);
+        expect(location.latitude).toBeCloseTo(37.4979, 9);
+        expect(location.longitude).toBeCloseTo(127.0276, 9);
     });
 });
 

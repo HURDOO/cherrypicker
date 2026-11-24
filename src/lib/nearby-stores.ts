@@ -114,8 +114,7 @@ export const fetchKakaoConvenienceStores = async (
     apiKey: string,
     fetchImpl: typeof fetch = fetch,
 ): Promise<NearbyStore[]> => {
-    const stores: NearbyStore[] = [];
-    for (let page = 1; page <= KAKAO_MAX_PAGES; page += 1) {
+    const fetchPage = async (page: number) => {
         const params = new URLSearchParams({
             category_group_code: 'CS2',
             x: String(location.longitude),
@@ -133,11 +132,25 @@ export const fetchKakaoConvenienceStores = async (
         if (!response.ok) {
             throw new NearbyStoresError(`Kakao Local responded ${response.status}`);
         }
-        const body = await response.json() as { documents?: unknown; meta?: { is_end?: unknown } };
-        stores.push(...parseKakaoPlaces(body.documents));
-        if (body.meta?.is_end !== false) break;
-    }
-    return stores;
+        return await response.json() as {
+            documents?: unknown;
+            meta?: { is_end?: unknown; pageable_count?: unknown };
+        };
+    };
+
+    // The first page says how many pages exist; fetch the rest together.
+    const first = await fetchPage(1);
+    const pageable = Number(first.meta?.pageable_count);
+    const pageCount = first.meta?.is_end === false
+        ? Math.min(KAKAO_MAX_PAGES, Math.max(2, Math.ceil((Number.isFinite(pageable) ? pageable : 0) / KAKAO_PAGE_SIZE)))
+        : 1;
+    const rest = await Promise.all(
+        Array.from({ length: pageCount - 1 }, (_, index) => fetchPage(index + 2)),
+    );
+    const seen = new Set<string>();
+    return [first, ...rest]
+        .flatMap(body => parseKakaoPlaces(body.documents))
+        .filter(store => !seen.has(store.id) && Boolean(seen.add(store.id)));
 };
 
 // Fixed offsets around the caller, only for local development without a key.

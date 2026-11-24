@@ -16,6 +16,15 @@ export const toWorldPoint = (latitude: number, longitude: number, zoom: number):
     };
 };
 
+export const fromWorldPoint = (point: WorldPoint, zoom: number) => {
+    const scale = TILE_SIZE * 2 ** zoom;
+    const n = Math.PI - 2 * Math.PI * point.y / scale;
+    return {
+        latitude: 180 / Math.PI * Math.atan(Math.sinh(n)),
+        longitude: point.x / scale * 360 - 180,
+    };
+};
+
 export interface VisibleTile {
     key: string;
     x: number;
