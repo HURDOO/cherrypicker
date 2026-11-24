@@ -43,8 +43,8 @@ const REFETCH_DISTANCE_METERS = 80;
 const LAST_CENTER_KEY = 'cherrypicker:map:last-center';
 
 const SHEET_PEEK = 176;
-// Pins closer than this on screen merge into one numbered bubble.
-const CLUSTER_RADIUS = 38;
+// Pins merge into a numbered bubble only when they overlap by more than about half (pins are 36 px).
+const CLUSTER_RADIUS = 20;
 const SHEET_TOP_GAP = 72;
 
 type SheetSnap = 'peek' | 'half' | 'full';
