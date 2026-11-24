@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { TILE_SIZE, formatDistance, fromWorldPoint, getVisibleTiles, toWorldPoint } from './mapProjection';
+import {
+    TILE_SIZE,
+    clusterScreenPoints,
+    formatDistance,
+    fromWorldPoint,
+    getVisibleTiles,
+    toWorldPoint,
+} from './mapProjection';
 
 describe('toWorldPoint', () => {
     it('matches the standard slippy tile index', () => {
@@ -38,5 +45,25 @@ describe('formatDistance', () => {
     it('shows metres under a kilometre', () => {
         expect(formatDistance(83.4)).toBe('83m');
         expect(formatDistance(1530)).toBe('1.5km');
+    });
+});
+
+describe('clusterScreenPoints', () => {
+    it('groups points closer than the radius around the first one', () => {
+        const clusters = clusterScreenPoints([
+            { item: 'a', x: 100, y: 100 },
+            { item: 'b', x: 120, y: 110 },
+            { item: 'c', x: 200, y: 100 },
+            { item: 'd', x: 95, y: 130 },
+        ], 36);
+        expect(clusters.map(cluster => cluster.items)).toEqual([['a', 'b', 'd'], ['c']]);
+        expect(clusters[0]).toMatchObject({ x: 100, y: 100 });
+    });
+
+    it('keeps every point apart when none overlap', () => {
+        expect(clusterScreenPoints([
+            { item: 1, x: 0, y: 0 },
+            { item: 2, x: 50, y: 0 },
+        ], 36)).toHaveLength(2);
     });
 });

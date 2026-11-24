@@ -65,3 +65,25 @@ export const getVisibleTiles = (
 
 export const formatDistance = (meters: number) =>
     meters < 1000 ? `${Math.round(meters)}m` : `${(meters / 1000).toFixed(1)}km`;
+
+export interface ScreenCluster<T> {
+    // Position of the first (closest-first) member; the bubble is drawn there.
+    x: number;
+    y: number;
+    items: T[];
+}
+
+// Greedy screen-space clustering: an item joins the first cluster whose anchor is within `radius` px.
+// Items should be ordered by priority (e.g. distance) so the nearest store anchors each group.
+export const clusterScreenPoints = <T>(
+    items: Array<{ item: T; x: number; y: number }>,
+    radius: number,
+): ScreenCluster<T>[] => {
+    const clusters: ScreenCluster<T>[] = [];
+    for (const { item, x, y } of items) {
+        const cluster = clusters.find(candidate => Math.hypot(candidate.x - x, candidate.y - y) < radius);
+        if (cluster) cluster.items.push(item);
+        else clusters.push({ x, y, items: [item] });
+    }
+    return clusters;
+};

@@ -5,7 +5,7 @@ import { preconnect } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import clsx from 'clsx';
-import { ChevronLeft, ChevronRight, LocateFixed, MapPin, Minus, Plus, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LocateFixed, MapPin, Minus, Plus, RefreshCw, X } from 'lucide-react';
 
 import { BrandLogo } from '@/components/design-lab/BrandLogo';
 import {
@@ -19,6 +19,7 @@ import {
 import { getPaymentTargetHref } from '@/utils/paymentTarget';
 import {
     TILE_SIZE,
+    clusterScreenPoints,
     formatDistance,
     fromWorldPoint,
     getVisibleTiles,
@@ -42,9 +43,15 @@ const REFETCH_DISTANCE_METERS = 80;
 const LAST_CENTER_KEY = 'cherrypicker:map:last-center';
 
 const SHEET_PEEK = 176;
+// Pins closer than this on screen merge into one numbered bubble.
+const CLUSTER_RADIUS = 38;
 const SHEET_TOP_GAP = 72;
 
 type SheetSnap = 'peek' | 'half' | 'full';
+
+type Selection =
+    | { kind: 'store'; id: string }
+    | { kind: 'cluster'; ids: string[] };
 
 interface MapView extends StoreLocation {
     zoom: number;
@@ -133,6 +140,7 @@ export function NearbyStoreMap() {
     const searchOrigin = useRef<StoreLocation>(undefined);
     const requestSeq = useRef(0);
     const [brandFilter, setBrandFilter] = useState<ConvenienceBrandId | null>(null);
+    const [selection, setSelection] = useState<Selection | null>(null);
 
     const rootRef = useRef<HTMLElement>(null);
     const [size, setSize] = useState({ width: 0, height: 0 });
@@ -261,6 +269,12 @@ export function NearbyStoreMap() {
             .map(brandId => ({ brandId, count: counts.get(brandId) ?? 0 }));
     }, [stores]);
     const visibleStores = brandFilter ? stores.filter(store => store.brandId === brandFilter) : stores;
+    const selectedStore = selection?.kind === 'store'
+        ? stores.find(store => store.id === selection.id)
+        : undefined;
+    const clusterStores = selection?.kind === 'cluster'
+        ? stores.filter(store => selection.ids.includes(store.id))
+        : [];
 
     const openBrand = (brandId: ConvenienceBrandId) => {
         router.push(getPaymentTargetHref('/', { kind: 'BRAND', brandId, label: BRAND_NAMES[brandId] }));
@@ -395,8 +409,25 @@ export function NearbyStoreMap() {
     };
 
     const selectMarker = (store: NearbyStore) => {
-        if (gesture.current?.moved || !store.brandId) return;
-        openBrand(store.brandId);
+        if (gesture.current?.moved) return;
+        setSelection({ kind: 'store', id: store.id });
+        setSheetSnap('peek');
+    };
+
+    const selectCluster = (members: NearbyStore[]) => {
+        if (gesture.current?.moved) return;
+        setSelection({ kind: 'cluster', ids: members.map(store => store.id) });
+        setSheetSnap('half');
+    };
+
+    const clearSelection = () => {
+        setSelection(null);
+        setSheetSnap('peek');
+    };
+
+    const onMapClick = (event: React.MouseEvent<HTMLDivElement>) => {
+        if (gesture.current?.moved || (event.target as HTMLElement).closest('button')) return;
+        if (selection) clearSelection();
     };
 
     // ---- Bottom sheet drag ----
@@ -457,6 +488,18 @@ export function NearbyStoreMap() {
         return { x: focal.x + point.x - centerWorld.x, y: focal.y + point.y - centerWorld.y };
     };
     const userPoint = userLocation && project(userLocation);
+    const isOnScreen = (point: { x: number; y: number }) =>
+        point.x > -40 && point.x < size.width + 40 && point.y > -20 && point.y < size.height + 60;
+    const clusters = view
+        ? clusterScreenPoints(
+            visibleStores
+                .filter(store => store.id !== selectedStore?.id)
+                .map(store => ({ item: store, ...project(store) }))
+                .filter(isOnScreen),
+            CLUSTER_RADIUS,
+        )
+        : [];
+    const selectedPoint = view && selectedStore ? project(selectedStore) : undefined;
     const isBusy = storesState.status === 'loading' || (!userLocation && !locationError);
     const controlsBottom = Math.min(sheetHeight, sheetHeights.half) + 12;
 
@@ -470,6 +513,7 @@ export function NearbyStoreMap() {
                 onPointerCancel={onMapPointerEnd}
                 onWheel={onMapWheel}
                 onDoubleClick={onMapDoubleClick}
+                onClick={onMapClick}
             >
                 {tiles.map(tile => (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -490,38 +534,39 @@ export function NearbyStoreMap() {
                     />
                 ))}
 
-                {view && visibleStores.map(store => {
-                    const point = project(store);
-                    if (point.x < -40 || point.x > size.width + 40 || point.y < -60 || point.y > size.height + 20) {
-                        return null;
-                    }
-                    return (
-                        <button
-                            key={store.id}
-                            type="button"
-                            onClick={() => selectMarker(store)}
-                            disabled={!store.brandId}
-                            aria-label={`${store.name} ${formatDistance(store.distanceMeters)}${store.brandId ? ', 혜택 보기' : ''}`}
-                            className="absolute -translate-x-1/2 -translate-y-full"
-                            style={{ left: point.x, top: point.y }}
-                        >
-                            <span className="flex flex-col items-center">
-                                {store.brandId ? (
-                                    <BrandLogo
-                                        brand={{ id: store.brandId, name: BRAND_NAMES[store.brandId] }}
-                                        className="h-9 w-9 rounded-full border-2 border-white text-[11px] shadow-md"
-                                        imageClassName="p-1"
-                                    />
-                                ) : (
-                                    <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-slate-400 shadow">
-                                        <MapPin className="h-3.5 w-3.5 text-white" />
-                                    </span>
-                                )}
-                                <span className="h-2 w-0.5 bg-slate-700" />
+                {clusters.map(cluster => cluster.items.length === 1 ? (
+                    <StorePin
+                        key={cluster.items[0].id}
+                        store={cluster.items[0]}
+                        point={cluster}
+                        onSelect={() => selectMarker(cluster.items[0])}
+                    />
+                ) : (
+                    <button
+                        key={`cluster-${cluster.items[0].id}`}
+                        type="button"
+                        onClick={() => selectCluster(cluster.items)}
+                        aria-label={`매장 ${cluster.items.length}곳 모여 있음, 목록 보기`}
+                        className="absolute -translate-x-1/2 -translate-y-full"
+                        style={{ left: cluster.x, top: cluster.y }}
+                    >
+                        <span className="flex flex-col items-center">
+                            <span className="flex h-10 min-w-10 items-center justify-center rounded-full border-2 border-white bg-slate-900 px-2 text-[15px] font-black text-white shadow-md">
+                                {cluster.items.length}
                             </span>
-                        </button>
-                    );
-                })}
+                            <span className="h-2 w-0.5 bg-slate-700" />
+                        </span>
+                    </button>
+                ))}
+
+                {selectedStore && selectedPoint && (
+                    <StorePin
+                        store={selectedStore}
+                        point={selectedPoint}
+                        selected
+                        onSelect={() => undefined}
+                    />
+                )}
 
                 {userPoint && (
                     <span
@@ -607,6 +652,14 @@ export function NearbyStoreMap() {
                 )}
                 style={{ height: sheetHeight }}
             >
+                {selectedStore ? (
+                    <SelectedStoreCard
+                        store={selectedStore}
+                        onOpen={openBrand}
+                        onClose={clearSelection}
+                    />
+                ) : (
+                <>
                 <div
                     className="shrink-0 cursor-grab touch-none px-5 pb-2 pt-2.5"
                     onPointerDown={onSheetPointerDown}
@@ -617,15 +670,26 @@ export function NearbyStoreMap() {
                     <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-300" />
                     <div className="mt-2.5 flex items-baseline justify-between">
                         <h2 className="text-[16px] font-black tracking-[-0.02em] text-slate-950">
-                            {stores.length > 0 ? `500m 안 편의점 ${stores.length}곳` : '주변 편의점'}
+                            {selection?.kind === 'cluster'
+                                ? `이곳 매장 ${clusterStores.length}곳`
+                                : stores.length > 0 ? `500m 안 편의점 ${stores.length}곳` : '주변 편의점'}
                         </h2>
-                        {stores.length > 0 && (
+                        {selection?.kind === 'cluster' ? (
+                            <button
+                                type="button"
+                                aria-label="모인 매장 닫기"
+                                onClick={clearSelection}
+                                className="-my-2 -mr-2 flex h-9 w-9 items-center justify-center rounded-full text-slate-500"
+                            >
+                                <X className="h-5 w-5" />
+                            </button>
+                        ) : stores.length > 0 && (
                             <span className="text-[11px] font-bold text-slate-400">가까운 순</span>
                         )}
                     </div>
                 </div>
 
-                {brandCounts.length > 0 && (
+                {selection?.kind !== 'cluster' && brandCounts.length > 0 && (
                     <div className="shrink-0 overflow-x-auto px-5 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                         <div role="tablist" aria-label="편의점 브랜드" className="flex w-max gap-2">
                             <button
@@ -695,40 +759,162 @@ export function NearbyStoreMap() {
                     )}
 
                     <ul className="divide-y divide-slate-100">
-                        {visibleStores.map(store => (
+                        {(selection?.kind === 'cluster' ? clusterStores : visibleStores).map(store => (
                             <li key={store.id}>
-                                {store.brandId ? (
-                                    <button
-                                        type="button"
-                                        onClick={() => openBrand(store.brandId!)}
-                                        className="flex w-full items-center gap-3 py-3 text-left"
-                                    >
-                                        <BrandLogo
-                                            brand={{ id: store.brandId, name: BRAND_NAMES[store.brandId] }}
-                                            className="h-11 w-11 shrink-0 rounded-2xl border border-slate-100"
-                                            imageClassName="p-1.5"
-                                        />
-                                        <StoreText store={store} />
-                                        <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-black text-blue-600">
-                                            혜택 보기
-                                            <ChevronRight className="h-4 w-4" />
-                                        </span>
-                                    </button>
-                                ) : (
-                                    <div className="flex items-center gap-3 py-3">
-                                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-100">
-                                            <MapPin className="h-5 w-5 text-slate-400" />
-                                        </span>
-                                        <StoreText store={store} />
-                                        <span className="shrink-0 text-[11px] font-bold text-slate-400">혜택 정보 없음</span>
-                                    </div>
-                                )}
+                                <StoreRow store={store} onOpen={openBrand} />
                             </li>
                         ))}
                     </ul>
                 </div>
+                </>
+                )}
             </section>
         </main>
+    );
+}
+
+function StorePin({
+    store,
+    point,
+    selected = false,
+    onSelect,
+}: {
+    store: NearbyStore;
+    point: { x: number; y: number };
+    selected?: boolean;
+    onSelect: () => void;
+}) {
+    return (
+        <button
+            type="button"
+            onClick={onSelect}
+            aria-label={`${store.name} ${formatDistance(store.distanceMeters)}`}
+            aria-pressed={selected}
+            className={clsx('absolute -translate-x-1/2 -translate-y-full', selected && 'z-10')}
+            style={{ left: point.x, top: point.y }}
+        >
+            <span className="flex flex-col items-center">
+                {store.brandId ? (
+                    <BrandLogo
+                        brand={{ id: store.brandId, name: BRAND_NAMES[store.brandId] }}
+                        className={clsx(
+                            'rounded-full text-[11px] shadow-md',
+                            selected
+                                ? 'h-12 w-12 border-[3px] border-blue-600'
+                                : 'h-9 w-9 border-2 border-white',
+                        )}
+                        imageClassName="p-1"
+                    />
+                ) : (
+                    <span className={clsx(
+                        'flex items-center justify-center rounded-full bg-slate-400 shadow',
+                        selected ? 'h-10 w-10 border-[3px] border-blue-600' : 'h-7 w-7 border-2 border-white',
+                    )}>
+                        <MapPin className="h-3.5 w-3.5 text-white" />
+                    </span>
+                )}
+                <span className={clsx('w-0.5', selected ? 'h-3 bg-blue-600' : 'h-2 bg-slate-700')} />
+            </span>
+        </button>
+    );
+}
+
+function SelectedStoreCard({
+    store,
+    onOpen,
+    onClose,
+}: {
+    store: NearbyStore;
+    onOpen: (brandId: ConvenienceBrandId) => void;
+    onClose: () => void;
+}) {
+    const brandId = store.brandId;
+    return (
+        <div className="px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-2.5">
+            <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-300" />
+            <div className="mt-3 flex items-start gap-3">
+                {brandId ? (
+                    <BrandLogo
+                        brand={{ id: brandId, name: BRAND_NAMES[brandId] }}
+                        className="h-12 w-12 shrink-0 rounded-2xl border border-slate-100"
+                        imageClassName="p-1.5"
+                    />
+                ) : (
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-slate-100">
+                        <MapPin className="h-5 w-5 text-slate-400" />
+                    </span>
+                )}
+                <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[17px] font-black tracking-[-0.02em] text-slate-950">
+                        {store.name}
+                    </span>
+                    <span className="block truncate text-[12px] font-semibold text-slate-500">
+                        {formatDistance(store.distanceMeters)} · {store.address}
+                    </span>
+                </span>
+                <button
+                    type="button"
+                    aria-label="매장 정보 닫기"
+                    onClick={onClose}
+                    className="-mr-2 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500"
+                >
+                    <X className="h-5 w-5" />
+                </button>
+            </div>
+            {brandId ? (
+                <button
+                    type="button"
+                    onClick={() => onOpen(brandId)}
+                    className="mt-3 flex h-12 w-full items-center justify-center gap-1 rounded-2xl bg-blue-600 text-[15px] font-black text-white"
+                >
+                    {BRAND_NAMES[brandId]} 혜택 보기
+                    <ChevronRight className="h-4 w-4" />
+                </button>
+            ) : (
+                <p className="mt-3 flex h-12 items-center justify-center rounded-2xl bg-slate-100 text-[13px] font-bold text-slate-500">
+                    이 매장은 혜택 정보가 없어요
+                </p>
+            )}
+        </div>
+    );
+}
+
+function StoreRow({
+    store,
+    onOpen,
+}: {
+    store: NearbyStore;
+    onOpen: (brandId: ConvenienceBrandId) => void;
+}) {
+    const brandId = store.brandId;
+    if (!brandId) {
+        return (
+            <div className="flex items-center gap-3 py-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-100">
+                    <MapPin className="h-5 w-5 text-slate-400" />
+                </span>
+                <StoreText store={store} />
+                <span className="shrink-0 text-[11px] font-bold text-slate-400">혜택 정보 없음</span>
+            </div>
+        );
+    }
+    return (
+        <button
+            type="button"
+            onClick={() => onOpen(brandId)}
+            className="flex w-full items-center gap-3 py-3 text-left"
+        >
+            <BrandLogo
+                brand={{ id: brandId, name: BRAND_NAMES[brandId] }}
+                className="h-11 w-11 shrink-0 rounded-2xl border border-slate-100"
+                imageClassName="p-1.5"
+            />
+            <StoreText store={store} />
+            <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-black text-blue-600">
+                혜택 보기
+                <ChevronRight className="h-4 w-4" />
+            </span>
+        </button>
     );
 }
 
