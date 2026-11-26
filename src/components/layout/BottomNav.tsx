@@ -40,6 +40,7 @@ export function useIsBottomNavVisible() {
         pathname === '/signup' ||
         pathname.startsWith('/setup') ||
         pathname.startsWith('/design-lab') ||
+        pathname.startsWith('/map') ||
         pathname.startsWith('/admin') ||
         (
             pathname === '/' &&
