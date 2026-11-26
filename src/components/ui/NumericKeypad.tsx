@@ -35,7 +35,7 @@ export function NumericKeypad({ onValueChange, onDelete, className }: NumericKey
                     <button
                         key={key}
                         onClick={() => onValueChange(key)}
-                        className="bg-white hover:bg-gray-50 active:bg-gray-100 rounded-2xl h-16 text-2xl font-bold text-gray-900 shadow-sm border border-gray-100 transition-all duration-150 active:scale-95"
+                        className="bg-white hover:bg-gray-50 active:bg-gray-100 rounded-2xl h-16 text-2xl font-black text-gray-900 shadow-sm border border-gray-100 transition-all duration-150 active:scale-95"
                     >
                         {key}
                     </button>

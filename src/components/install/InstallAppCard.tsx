@@ -95,7 +95,7 @@ export default function InstallAppCard() {
                 <div className="min-w-0 flex-1">
                     <p className="text-sm font-black text-gray-900">자주 쓰면 앱으로 설치</p>
                     <p className="mt-0.5 break-keep text-[11px] font-bold leading-relaxed text-gray-600">
-                        홈 화면에서 바로 열고, 주소창 없이 넓게 쓸 수 있어요.
+                        홈 화면에서 바로 열고, 주소창 없이 넓게 써요.
                     </p>
                 </div>
                 <button
@@ -112,7 +112,7 @@ export default function InstallAppCard() {
                     <button
                         type="button"
                         onClick={() => void install()}
-                        className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-gray-900 px-3 text-xs font-black text-white"
+                        className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-gray-900 px-3 text-xs font-extrabold text-white"
                     >
                         <Download className="h-3.5 w-3.5" aria-hidden="true" />
                         앱 설치
@@ -120,7 +120,7 @@ export default function InstallAppCard() {
                 )}
                 <Link
                     href="/install"
-                    className="flex min-h-10 flex-1 items-center justify-center rounded-2xl border border-rose-200 bg-white px-3 text-xs font-black text-gray-800"
+                    className="flex min-h-10 flex-1 items-center justify-center rounded-2xl border border-rose-200 bg-white px-3 text-xs font-extrabold text-gray-800"
                 >
                     설치 방법 보기
                 </Link>

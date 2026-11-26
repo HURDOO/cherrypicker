@@ -48,7 +48,7 @@ const ALL_SCOPE = 'all';
 const INITIAL_VISIBLE_COUNT = 15;
 const MORE_VISIBLE_COUNT = 24;
 // Height of the home page's sticky header plus a small gap.
-const STICKY_HEADER_OFFSET = 64;
+const STICKY_HEADER_OFFSET = 68;
 
 function MainBrandCard({
     item,
@@ -72,7 +72,7 @@ function MainBrandCard({
                 className="h-[72px] w-[72px] rounded-[18px] bg-white shadow-sm shadow-slate-300/70 transition after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-inset after:ring-slate-900/10 group-hover:after:ring-blue-300"
                 imageClassName="p-0.5"
             />
-            <span className="mt-1.5 line-clamp-2 w-full break-keep text-[14px] font-bold leading-[1.25] tracking-[-0.02em] text-slate-800 [overflow-wrap:anywhere]">
+            <span className="mt-1.5 line-clamp-2 w-full break-keep text-[12px] font-extrabold leading-[1.5] text-slate-800 [overflow-wrap:anywhere]">
                 {item.brand.name}
             </span>
         </button>
@@ -206,7 +206,7 @@ export function BrandDiscovery(props: BrandDiscoveryProps) {
                 className="fixed inset-x-0 z-40 mx-auto max-w-md border-t border-slate-200 bg-white px-5 pb-3 pt-4 shadow-[0_-8px_20px_rgba(15,23,42,0.08)]"
                 style={{
                     bottom: isBottomNavVisible
-                        ? 'calc(3.5rem + env(safe-area-inset-bottom))'
+                        ? 'calc(3.75rem + env(safe-area-inset-bottom))'
                         : 'env(safe-area-inset-bottom)',
                 }}
             >
@@ -243,7 +243,7 @@ export function BrandDiscovery(props: BrandDiscoveryProps) {
                     <button
                         type="button"
                         onClick={selectGeneralPayment}
-                        className="mb-0.5 mt-2.5 flex h-8 w-full items-center justify-center gap-1 rounded-lg text-[12px] font-semibold text-slate-500 transition hover:text-blue-600"
+                        className="mb-0.5 mt-2.5 flex h-8 w-full items-center justify-center gap-1 rounded-lg font-system text-[12px] font-semibold text-slate-500 transition hover:text-blue-600"
                     >
                         브랜드가 없다면 일반 결제
                         <ChevronRight className="h-3.5 w-3.5" />
@@ -260,7 +260,7 @@ export function BrandDiscovery(props: BrandDiscoveryProps) {
                             aria-selected={selectedScope === POPULAR_SCOPE}
                             onClick={() => changeScope(POPULAR_SCOPE)}
                             className={clsx(
-                                'h-10 rounded-full border px-4 text-[13px] font-black transition-colors',
+                                'h-10 rounded-full border px-3.5 text-[12px] font-black leading-none transition-colors',
                                 selectedScope === POPULAR_SCOPE
                                     ? 'border-slate-950 bg-slate-950 text-white'
                                     : 'border-slate-200 bg-white text-slate-500'
@@ -274,7 +274,7 @@ export function BrandDiscovery(props: BrandDiscoveryProps) {
                             aria-selected={selectedScope === ALL_SCOPE}
                             onClick={() => changeScope(ALL_SCOPE)}
                             className={clsx(
-                                'h-10 rounded-full border px-4 text-[13px] font-black transition-colors',
+                                'h-10 rounded-full border px-3.5 text-[12px] font-black leading-none transition-colors',
                                 selectedScope === ALL_SCOPE
                                     ? 'border-blue-600 bg-blue-600 text-white'
                                     : 'border-slate-200 bg-white text-slate-500'
@@ -290,7 +290,7 @@ export function BrandDiscovery(props: BrandDiscoveryProps) {
                                 aria-selected={selectedScope === category.id}
                                 onClick={() => changeScope(category.id)}
                                 className={clsx(
-                                    'h-10 rounded-full border px-4 text-[13px] font-black transition-colors',
+                                    'h-10 rounded-full border px-3.5 text-[12px] font-black leading-none transition-colors',
                                     selectedScope === category.id
                                         ? 'border-blue-600 bg-blue-600 text-white'
                                         : 'border-slate-200 bg-white text-slate-500'
@@ -303,13 +303,13 @@ export function BrandDiscovery(props: BrandDiscoveryProps) {
                 </div>
             )}
 
-            <div className="mt-4 flex items-end justify-between gap-3 px-1">
+            <div className="mt-8 flex items-end justify-between gap-3 px-1">
                 <div>
                     <h3 className="text-[17px] font-black tracking-[-0.025em] text-slate-950">
                         {visibleTitle}
                     </h3>
                     {!isSearching && selectedScope === POPULAR_SCOPE && (
-                        <p className="mt-0.5 text-[11px] font-semibold text-slate-400">
+                        <p className="mt-0.5 font-system text-[11px] font-semibold text-slate-400">
                             사용 횟수와 최근 이용을 먼저 반영해요
                         </p>
                     )}
@@ -341,7 +341,7 @@ export function BrandDiscovery(props: BrandDiscoveryProps) {
             )}
 
             {visibleBrands.length > 0 ? (
-                <div className="mt-3 grid grid-cols-[repeat(3,116px)] justify-center gap-y-3">
+                <div className="mt-2.5 grid grid-cols-[repeat(3,116px)] justify-center gap-y-3">
                     {visibleBrands.map((item, index) => (
                         <MainBrandCard
                             key={item.brand.id}
@@ -374,7 +374,7 @@ export function BrandDiscovery(props: BrandDiscoveryProps) {
                 <button
                     type="button"
                     onClick={() => setVisibleLimit(current => current + MORE_VISIBLE_COUNT)}
-                    className="mx-auto mt-2 flex min-h-11 items-center justify-center gap-1 px-4 text-[13px] font-bold text-slate-500 transition hover:text-blue-600"
+                    className="mx-auto mt-8 flex min-h-11 items-center justify-center gap-1 px-4 text-[13px] font-bold text-slate-500 transition hover:text-blue-600"
                 >
                     더보기
                     <ChevronDown className="h-4 w-4" />

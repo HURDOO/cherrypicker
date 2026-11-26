@@ -132,10 +132,10 @@ function useOpenMode() {
 }
 
 const QUICK_APP_STYLES = {
-    kakaotalk: { logo: 'kakaopay', color: 'bg-[#ffeb57] text-[#302700]' },
-    kakaopay: { logo: 'kakaopay', color: 'bg-[#fff4a9] text-[#302700]' },
-    naverpay: { logo: 'naverpay', color: 'bg-[#b4f4cf] text-[#073c27]' },
-    tmembership: { logo: 'skt', color: 'bg-[#ffe8df] text-[#552619]' },
+    kakaotalk: { logo: 'kakaopay', color: 'bg-[#ffeb00]/25 text-[#302700]' },
+    kakaopay: { logo: 'kakaopay', color: 'bg-[#ffeb00]/25 text-[#302700]' },
+    naverpay: { logo: 'naverpay', color: 'bg-[#00de5a]/25 text-[#073c27]' },
+    tmembership: { logo: 'skt', color: 'bg-[#3617ce]/25 text-[#552619]' },
 } as const;
 
 function PaymentAppButton({
@@ -171,7 +171,7 @@ function PaymentAppButton({
     const style = QUICK_APP_STYLES[action.appId];
     const label = action.appId === 'tmembership' ? 'T멤버십 바코드'
         : link.label === '굿딜' ? '카카오페이 굿딜' : action.title ?? app.name;
-    const buttonClass = 'flex min-h-14 w-full items-center justify-center gap-1.5 rounded-xl px-1.5 text-[13px] font-bold ' + style.color;
+    const buttonClass = 'flex min-h-14 w-full items-center justify-center gap-3 rounded-xl px-1.5 text-[12px] font-extrabold ' + style.color;
     const contents = preview && <>
         {/* eslint-disable-next-line @next/next/no-img-element -- local provider logo */}
         <img src={'/brand-logos/providers/' + style.logo + '.png'} alt="" className="size-7 shrink-0 rounded-lg object-contain" />
@@ -224,7 +224,7 @@ export function PaymentAppButtons({ actions, preview = false }: { actions: Payme
     if (actions.length === 0) return null;
     if (platform === 'other' && !preview) return null;
     return (
-        <div className={preview ? clsx('mt-2 grid gap-2', actions.length === 2 && 'grid-cols-2') : 'mt-3 space-y-3'}>
+        <div className={preview ? clsx('mt-4 grid gap-2', actions.length === 2 && 'grid-cols-2') : 'mt-3 space-y-3'}>
             {actions.map(action => (
                 <PaymentAppButton key={action.appId} action={action} platform={platform} origin={origin} preview={preview} />
             ))}

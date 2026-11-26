@@ -1,7 +1,21 @@
 import type { Metadata, Viewport } from 'next';
+import localFont from 'next/font/local';
 import './globals.css';
 import ClientLayout from '@/components/layout/ClientLayout';
 import { APP_INSTALL_NAME } from '@/utils/appInstall';
+
+const nanumSquareNeo = localFont({
+    src: [
+        { path: './fonts/NanumSquareNeo-bRg.woff2', weight: '400', style: 'normal' },
+        { path: './fonts/NanumSquareNeo-cBd.woff2', weight: '700', style: 'normal' },
+        { path: './fonts/NanumSquareNeo-dEb.woff2', weight: '800', style: 'normal' },
+        { path: './fonts/NanumSquareNeo-eHv.woff2', weight: '900', style: 'normal' },
+    ],
+    variable: '--font-nanum-square-neo',
+    display: 'swap',
+    // Hangul glyphs are large; preloading all four weights would delay first paint.
+    preload: false,
+});
 
 export const metadata: Metadata = {
     title: 'Cherry Picker',
@@ -31,7 +45,7 @@ export default function RootLayout({
     children: React.ReactNode;
 }) {
     return (
-        <html lang="ko" suppressHydrationWarning>
+        <html lang="ko" className={nanumSquareNeo.variable} suppressHydrationWarning>
             <body>
                 <ClientLayout>
                     {children}

@@ -1,8 +1,14 @@
 @import "tailwindcss";
 
+@theme {
+  /* System stack kept for small secondary copy, where NanumSquare Neo reads too tight. */
+  --font-system: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
+  --font-sans: var(--font-nanum-square-neo), var(--font-system);
+}
+
 @layer base {
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
+    font-family: var(--font-sans);
   }
 }
 

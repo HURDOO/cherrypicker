@@ -1259,7 +1259,7 @@ function HomePageContent() {
 
     return (
         <main className="min-h-screen bg-gray-50 pb-20">
-            <header className="sticky top-0 z-20 flex items-center justify-between border-b border-gray-100 bg-white/90 px-4 py-2.5 backdrop-blur">
+            <header className="sticky top-0 z-20 flex h-15 items-center justify-between border-b border-gray-100 bg-white/90 px-4 backdrop-blur">
                 <h1 className="flex items-center gap-1.5 text-[17px] font-black tracking-[-0.025em] text-gray-900">
                     <span className="text-xl">🍒</span> Cherry Picker
                 </h1>
@@ -1284,7 +1284,7 @@ function HomePageContent() {
                 </button>
             </header>
 
-            <div className="mx-auto max-w-lg space-y-5 px-5 pt-4">
+            <div className={clsx('mx-auto max-w-lg px-5 pt-4', quickPayBrand ? 'space-y-4' : 'space-y-5')}>
                 {guidedFirstRecommendation && (
                     <section
                         ref={firstRecommendationGuideRef}
@@ -1426,7 +1426,7 @@ function HomePageContent() {
                                     router.replace(pathname);
                                 }
                             }}
-                            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-bold text-slate-700 hover:bg-slate-50 focus-visible:outline-rose-600"
+                            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-extrabold text-slate-700 hover:bg-slate-50 focus-visible:outline-rose-600"
                         >
                             <ChevronLeft size={20} aria-hidden="true" />뒤로
                         </button>
@@ -1451,7 +1451,7 @@ function HomePageContent() {
                                     />
                                 </div>
                                 <div>
-                                    <p className="text-[10px] font-black text-gray-400">
+                                    <p className="text-[10px] font-extrabold text-gray-400">
                                         {currentPaymentTarget.kind === 'BRAND'
                                             ? '선택한 브랜드'
                                             : currentPaymentTarget.kind === 'SCENARIO'
@@ -1519,7 +1519,7 @@ function HomePageContent() {
                         }}
                         replace
                         scroll={false}
-                        className="inline-flex min-h-11 items-center px-3 text-sm font-semibold text-slate-600 underline underline-offset-4"
+                        className="flex min-h-11 w-full items-center justify-center px-3 font-system text-xs font-semibold text-slate-500 underline underline-offset-4"
                     >
                         {showAmountRanges ? '정확한 금액으로 계산' : '금액 구간으로 보기'}
                     </Link>

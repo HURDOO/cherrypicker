@@ -14,7 +14,7 @@ const demoCards = ['shinhan_heyoung', 'kb_nori2_check_kbpay', 'kb_nori2_student'
 type Input = Omit<CombinationEngineInput, 'amount'>;
 
 function StepTitle({ number, title }: { number: number; title: string }) {
-    return <h3 className="flex items-center gap-2 text-base font-bold">
+    return <h3 className="flex items-center gap-2 text-base font-extrabold">
         <span className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-900 text-lg font-black leading-none text-white">{number}</span>
         {title}
     </h3>;
@@ -50,8 +50,8 @@ export function AmountPicker({ input, ownedCards, demo, month }: {
         context.target.kind === 'BRAND' ? context.target.brand.id : undefined, context.profile.telecomMemberships);
     return (
         <section className="px-3 pb-8">
-            <h2 className="text-xl font-bold tracking-tight">{brackets.length === 1 ? '이렇게 결제하세요' : '결제 금액을 골라주세요'}</h2>
-            <p className="mb-5 mt-1 text-xs text-slate-600">{demo && <label>예시 지갑 · <select aria-label="예시 멤버십" value={carrier}
+            <h2 className="text-lg font-extrabold tracking-tight">{brackets.length === 1 ? '이렇게 결제하세요' : '결제 금액을 골라주세요'}</h2>
+            <p className="mb-8 mt-1 font-system text-[11px] font-medium text-slate-600">{demo && <label>예시 지갑 · <select aria-label="예시 멤버십" value={carrier}
                 onChange={event => { setCarrier(event.target.value === 'kt' ? 'kt' : 'skt'); setSelected(null); }} className="font-bold underline">
                 <option value="skt">T멤버십</option><option value="kt">KT멤버십</option></select> · </label>}1천 원~10만 원 기준 예상 추천</p>
             <div>
@@ -121,14 +121,14 @@ export function AmountPicker({ input, ownedCards, demo, month }: {
                                         {!context.isOnline && <PaymentAppButtons preview actions={getPaymentAppActions(result, 'DISCOUNT', { tMembershipPartner: partner })} />}
                                     </div>}
                                     <div><StepTitle number={showMembership ? 2 : 1} title="결제" />
-                                        <p className="mt-1 text-lg font-bold">{[result.payProviderName, getFundingLabel(result)].filter(Boolean).join(' · ')}</p>
+                                        <p className="mt-2 text-lg font-extrabold">{[result.payProviderName, getFundingLabel(result)].filter(Boolean).join(' · ')}</p>
                                         <PaymentAppButtons preview actions={payActions} />
                                         {payOptions.length > 0 && <>
                                             <PaymentAppButtons preview actions={payOptions} />
-                                            <p className="mt-1.5 text-xs text-slate-600">앱에서 연결 카드와 혜택 적용 여부를 확인하세요.</p>
+                                            <p className="mt-2 font-system text-[10px] text-slate-600">앱에서 연결 카드와 혜택 적용 여부를 확인하세요</p>
                                         </>}
                                     </div>
-                                    {benefit !== '혜택 없음' && <p className="text-sm text-slate-700">예상 혜택 <strong>{benefit}</strong></p>}
+                                    {benefit !== '혜택 없음' && <p className="pt-2 text-sm font-extrabold text-slate-900"><span aria-hidden="true">▶ </span>예상 혜택 {benefit}</p>}
                                     {result.requiredChecks.map(check => <p key={check} className="text-sm text-amber-900">{check}</p>)}
                                 </>}
                                 {!hasBenefit && <p className="text-sm font-semibold">이 구간에서 확인된 혜택이 없어요.</p>}

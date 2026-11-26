@@ -11,6 +11,7 @@ import {
     Languages,
     PanelLeft,
     Sparkles,
+    Zap,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useAppStore } from '@/store/useAppStore';
@@ -21,10 +22,21 @@ import {
 } from '@/components/design-lab/TossGridSpeedDesigns';
 import { DenseLogoDesign } from '@/components/design-lab/DenseLogoDesign';
 import { LargeBrandCardDesign } from '@/components/design-lab/LargeBrandCardDesign';
+import { AnswerFirstDesign } from '@/components/design-lab/AnswerFirstDesign';
 
-type VariantId = 'large' | 'dense' | 'initial' | 'rail';
+type VariantId = 'answer' | 'large' | 'dense' | 'initial' | 'rail';
 
 const VARIANTS = [
+    {
+        id: 'answer' as const,
+        name: 'G1 · 답 먼저',
+        shortName: 'G1',
+        description: '브랜드를 누르면 금액 구간별 결제 방법을 바로 보여주는 답 우선형',
+        detail: '금액을 입력하지 않아도 구간마다 무엇으로 낼지 보이고, 정확한 금액은 필요할 때만 넣습니다. 내 카드·혜택 설정으로 실제 계산합니다.',
+        icon: Zap,
+        metaClass: 'border-sky-100 bg-sky-50/80',
+        badgeClass: 'bg-sky-600',
+    },
     {
         id: 'large' as const,
         name: 'F3 · 3열 카드',
@@ -69,7 +81,7 @@ const VARIANTS = [
 
 export default function DesignLabPage() {
     const { categories, brands, rules, history, isLoading } = useAppStore();
-    const [activeVariant, setActiveVariant] = useState<VariantId>('large');
+    const [activeVariant, setActiveVariant] = useState<VariantId>('answer');
     const [selectedBrand, setSelectedBrand] = useState<Brand | null>(null);
     const [selectedGeneralLabel, setSelectedGeneralLabel] = useState('');
 
@@ -125,12 +137,12 @@ export default function DesignLabPage() {
                     브랜드 접근성 개선<br />인터랙션 시안
                 </h1>
                 <p className="mt-2 text-sm font-medium leading-relaxed text-slate-500">
-                    대형 브랜드 카드 F3와 기존 탐색안을 직접 비교합니다.
+                    답 먼저 보여주는 G1과 기존 탐색안을 직접 비교합니다.
                 </p>
             </header>
 
             <div className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xl">
-                <div className="mx-auto grid max-w-md grid-cols-4 gap-1.5 rounded-2xl bg-slate-100 p-1.5">
+                <div className="mx-auto grid max-w-md grid-cols-5 gap-1 rounded-2xl bg-slate-100 p-1.5">
                     {VARIANTS.map(variant => {
                         const Icon = variant.icon;
                         const isActive = variant.id === activeVariant;
@@ -175,6 +187,9 @@ export default function DesignLabPage() {
                 </div>
 
                 <div className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-xl shadow-slate-300/50">
+                    {activeVariant === 'answer' && (
+                        <AnswerFirstDesign key="answer" onSelectBrand={handleSelectBrand} />
+                    )}
                     {activeVariant === 'large' && (
                         <LargeBrandCardDesign key="large" {...sharedProps} />
                     )}
