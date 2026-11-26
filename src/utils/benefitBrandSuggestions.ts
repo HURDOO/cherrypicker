@@ -10,7 +10,7 @@ import type {
     UserCardPerformance,
 } from '@/types';
 import { POPULAR_BRAND_IDS } from '@/utils/brandDiscovery';
-import { calculateBestCombinations } from '@/utils/combination';
+import { calculateBestCombinations, isPromotionAvailableOnWeekday } from '@/utils/combination';
 import { getCombinationMethodSummary } from '@/utils/combinationPresentation';
 import { matchesBenefitProgramTarget } from '@/utils/benefit-dsl';
 
@@ -91,7 +91,8 @@ const getRuleSampleAmount = (rule: BenefitRule) => {
 const isCurrentPromotion = (offer: PromotionOffer, now: Date) => (
     offer.status === 'PUBLISHED' &&
     (!offer.startsAt || new Date(offer.startsAt) <= now) &&
-    (!offer.endsAt || new Date(offer.endsAt) >= now)
+    (!offer.endsAt || new Date(offer.endsAt) >= now) &&
+    isPromotionAvailableOnWeekday(offer, now)
 );
 
 export function rankBenefitBrandSuggestions({

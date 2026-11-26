@@ -14,6 +14,7 @@ import {
 } from './openai-responses';
 import type { StructuredResponseClient } from './structured-response';
 import {
+    parsePromotionWeekdays,
     resolveOfficialBrand,
     type ParsedPromotion,
     type SktMembershipBenefitVariantSource,
@@ -317,6 +318,7 @@ const buildPromotion = (options: {
         'yearlyCount',
     ].filter(field => extractedLimits[field as keyof LimitConfig] !== undefined) as
         NonNullable<LimitConfig['sharedFields']>;
+    const daysOfWeek = parsePromotionWeekdays(variant.description);
     const limitConfig: LimitConfig = sharedFields.length > 0
         ? { ...extractedLimits, sharedFields }
         : extractedLimits;
@@ -421,6 +423,7 @@ const buildPromotion = (options: {
                     calculationMode !== 'INFORMATION_ONLY',
                 telecomTiers: variant.tiers,
                 telecomModes: [variant.membershipMode],
+                ...(daysOfWeek.length > 0 && { daysOfWeek }),
                 ...(fieldSupportsNumber(
                     fieldEvidence,
                     'condition.minSpend',

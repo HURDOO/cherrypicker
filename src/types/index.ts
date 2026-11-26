@@ -624,6 +624,8 @@ export interface PromotionCondition {
     minSpend?: number;
     telecomTiers?: string[];
     telecomModes?: TelecomMembershipMode[];
+    /** KST weekdays the offer applies on; absent means every day. */
+    daysOfWeek?: BenefitWeekday[];
     requiredSubscriptionProducts?: string[];
     requiresCoupon?: boolean;
     requiresEnrollment?: boolean;

@@ -3,6 +3,7 @@ import type { promotionOffers } from '@/db/schema';
 import type {
     BenefitCertainty,
     BenefitLayer,
+    BenefitWeekday,
     FundingType,
     LimitConfig,
     PromotionAction,
@@ -60,6 +61,7 @@ const requiredInputTypes: PromotionRequiredInput[] = [
     'PAYMENT_INSTRUMENT',
 ];
 const telecomModes: TelecomMembershipMode[] = ['DISCOUNT', 'POINTS'];
+const weekdays: BenefitWeekday[] = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
 const record = (value: unknown, label: string): Input => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -207,6 +209,14 @@ export function normalizePromotionDraft(value: unknown): NormalizedPromotionDraf
     if (rawTelecomModes.some(mode => !telecomModes.includes(mode))) {
         throw new HttpError(400, '통신사 혜택 유형이 올바르지 않습니다.');
     }
+    const daysOfWeek = stringList(
+        conditionInput.daysOfWeek ?? [],
+        '혜택 적용 요일',
+        7,
+    ) as BenefitWeekday[];
+    if (daysOfWeek.some(day => !weekdays.includes(day))) {
+        throw new HttpError(400, '혜택 적용 요일이 올바르지 않습니다.');
+    }
     const condition: PromotionCondition = {
         amountBasis: amountBasis as PromotionCondition['amountBasis'],
         applicabilityScope,
@@ -225,6 +235,7 @@ export function normalizePromotionDraft(value: unknown): NormalizedPromotionDraf
         }),
         telecomTiers: stringList(conditionInput.telecomTiers ?? [], '통신사 등급', 100),
         telecomModes: rawTelecomModes,
+        ...(daysOfWeek.length > 0 && { daysOfWeek }),
         requiredSubscriptionProducts: stringList(
             conditionInput.requiredSubscriptionProducts ?? [],
             '필수 구독 상품',

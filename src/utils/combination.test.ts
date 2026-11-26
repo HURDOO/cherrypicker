@@ -959,6 +959,21 @@ describe('calculateBestCombinations', () => {
         expect(offersAt('2026-10-01T15:30:00.000Z')).toEqual(['everyday-item']);
     });
 
+    it('applies a weekday-only promotion only on that Korea Standard Time weekday', () => {
+        const tuesdayOnly = offer('skt-tuesday', {
+            condition: { amountBasis: 'ORIGINAL_AMOUNT', daysOfWeek: ['TUE'] },
+        });
+        const appliesAt = (now: string) => calculateBestCombinations(input([tuesdayOnly], {
+            now: new Date(now),
+        })).combinations.flatMap(item => item.steps)
+            .some(step => step.promotionId === 'skt-tuesday');
+
+        // 2026-11-24 is a Tuesday in Korea; the UTC evening before is already Tuesday there.
+        expect(appliesAt('2026-11-23T14:30:00.000Z')).toBe(false);
+        expect(appliesAt('2026-11-23T15:30:00.000Z')).toBe(true);
+        expect(appliesAt('2026-11-24T15:30:00.000Z')).toBe(false);
+    });
+
     it('shows an up-to item offer as information but never applies it to the maximum', () => {
         const result = calculateBestCombinations(input([
             offer('seveneleven-wine', {

@@ -588,6 +588,8 @@ export const isInformationalCardRule = (rule: BenefitRule) => (
 );
 
 /** Whether the rule's validity period and yearly dates allow it on the given KST day. */
+export const getKstWeekday = (date: Date): BenefitWeekday => getKstDateParts(date).weekday;
+
 export const isRuleAvailableOnDate = (rule: BenefitRule, now: Date) => {
     const currentDate = getCurrentKstDateString(now);
     const monthDay = currentDate.slice(5);

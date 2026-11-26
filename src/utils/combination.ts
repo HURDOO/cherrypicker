@@ -20,6 +20,7 @@ import type {
 } from '@/types';
 import {
     calculateBestCards,
+    getKstWeekday,
     isInformationalCardRule,
     isRuleAvailableOnDate,
 } from './calculation';
@@ -215,7 +216,16 @@ const isPublishedAndCurrent = (offer: PromotionOffer, now: Date) => {
     if (offer.status !== 'PUBLISHED') return false;
     if (offer.startsAt && new Date(offer.startsAt) > now) return false;
     if (offer.endsAt && new Date(offer.endsAt) < now) return false;
-    return true;
+    return isPromotionAvailableOnWeekday(offer, now);
+};
+
+/** Offers limited to certain weekdays (for example "매주 화요일") apply only on those KST days. */
+export const isPromotionAvailableOnWeekday = (
+    offer: Pick<PromotionOffer, 'condition'>,
+    now: Date,
+) => {
+    const days = offer.condition.daysOfWeek;
+    return !days?.length || days.includes(getKstWeekday(now));
 };
 
 const matchesPaymentTarget = (offer: PromotionOffer, target: PaymentTarget) => {

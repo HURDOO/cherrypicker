@@ -13,7 +13,7 @@ export interface PromotionAuditDocument {
     normalizedText?: string;
 }
 
-const HIGH_RISK_PATH = /^(providerId|usageGroupId|layer|brandIds|categoryIds|channels|startsAt|endsAt|certainty|action(?:\.|$)|condition\.(?:amountBasis|applicabilityScope|calculationMode|headlineEligible|eligibleItemSummary|minSpend|telecomTiers|telecomModes|requiredInputs|requiredSubscriptionProducts|requiresCoupon|requiresEnrollment|firstPaymentOnly|confirmationRequired|itemSpecific)|compatibility(?:\.|$)|limitConfig(?:\.|$))/;
+const HIGH_RISK_PATH = /^(providerId|usageGroupId|layer|brandIds|categoryIds|channels|startsAt|endsAt|certainty|action(?:\.|$)|condition\.(?:amountBasis|applicabilityScope|calculationMode|headlineEligible|eligibleItemSummary|minSpend|telecomTiers|telecomModes|daysOfWeek|requiredInputs|requiredSubscriptionProducts|requiresCoupon|requiresEnrollment|firstPaymentOnly|confirmationRequired|itemSpecific)|compatibility(?:\.|$)|limitConfig(?:\.|$))/;
 
 const COVERAGE_PATHS = [
     'layer',
@@ -37,6 +37,7 @@ const COVERAGE_PATHS = [
     'condition.minSpend',
     'condition.telecomTiers',
     'condition.telecomModes',
+    'condition.daysOfWeek',
     'condition.requiredInputs',
     'condition.requiredSubscriptionProducts',
     'condition.requiresCoupon',

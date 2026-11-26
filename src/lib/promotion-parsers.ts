@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type {
     BenefitCertainty,
     BenefitLayer,
+    BenefitWeekday,
     FundingType,
     LimitConfig,
     PromotionAction,
@@ -452,6 +453,41 @@ const parseMonthlyPurchaseCap = (text: string) => {
     return match ? parseKoreanAmount(match[1]) : undefined;
 };
 
+const KOREAN_WEEKDAYS: Readonly<Record<string, BenefitWeekday>> = {
+    월: 'MON', 화: 'TUE', 수: 'WED', 목: 'THU', 금: 'FRI', 토: 'SAT', 일: 'SUN',
+};
+const WEEKDAY_ORDER: readonly BenefitWeekday[] = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+const WEEKDAY_LABELS: Readonly<Record<BenefitWeekday, string>> = {
+    MON: '월', TUE: '화', WED: '수', THU: '목', FRI: '금', SAT: '토', SUN: '일',
+};
+
+/**
+ * Reads a recurring weekday limit such as "매주 화요일", "매주 화·목요일", "매주 월~금요일",
+ * "매주 주말". Only phrases led by "매주" count, so one-off dates like "11/4(화)" stay untouched.
+ */
+export const parsePromotionWeekdays = (text: string): BenefitWeekday[] => {
+    if (/매주\s*주말/.test(text)) return ['SAT', 'SUN'];
+    if (/매주\s*평일/.test(text)) return ['MON', 'TUE', 'WED', 'THU', 'FRI'];
+    const match = text.match(/매주\s*((?:[월화수목금토일](?:요일)?\s*[,·/~∼\-]?\s*(?:및\s*)?)+)요일/);
+    if (!match) return [];
+    // Drop "요일" first so its 일 is not read as Sunday.
+    const phrase = match[1].replace(/요일/g, '');
+    const range = phrase.match(/^([월화수목금토일])\s*[~∼-]\s*([월화수목금토일])\s*$/);
+    if (range) {
+        const start = WEEKDAY_ORDER.indexOf(KOREAN_WEEKDAYS[range[1]]);
+        const end = WEEKDAY_ORDER.indexOf(KOREAN_WEEKDAYS[range[2]]);
+        return start <= end ? WEEKDAY_ORDER.slice(start, end + 1) : [];
+    }
+    const days = [...phrase.matchAll(/[월화수목금토일]/g)].map(day => KOREAN_WEEKDAYS[day[0]]);
+    return WEEKDAY_ORDER.filter(day => days.includes(day));
+};
+
+const formatWeekdayLabel = (days: readonly BenefitWeekday[]) => {
+    if (days.length === 0) return '';
+    if (days.length === 2 && days.includes('SAT') && days.includes('SUN')) return '주말';
+    return `${days.map(day => WEEKDAY_LABELS[day]).join('·')}요일`;
+};
+
 const telecomSourceKey = (
     brandId: string,
     tiers: string[],
@@ -492,6 +528,12 @@ const buildTelecomOffer = (options: TelecomOfferOptions): ParsedPromotion => {
             ? ['ELIGIBLE_ITEM_AMOUNT' as const]
             : []),
     ]);
+    const daysOfWeek = parsePromotionWeekdays(options.description);
+    // The title is the one line people scan, so it carries the day and item limits too.
+    const titleQualifiers = [
+        formatWeekdayLabel(daysOfWeek),
+        applicabilityScope === 'PRODUCT_SET' ? '대상 상품' : '',
+    ].filter(Boolean).join(' ');
     return {
         sourceKey: telecomSourceKey(options.brandId, tiers, 0, membershipMode),
         evidence: options.evidence ?? options.description,
@@ -508,7 +550,7 @@ const buildTelecomOffer = (options: TelecomOfferOptions): ParsedPromotion => {
             providerId: options.providerId,
             ...(options.usageGroupId && { usageGroupId: options.usageGroupId }),
             layer: reward ? 'POST_REWARD' : 'DISCOUNT',
-            title: `${options.brandName} ${tiers.join('/')} ${actionLabel}`
+            title: `${options.brandName} ${tiers.join('/')} ${titleQualifiers} ${actionLabel}`
                 .replace(/\s+/g, ' ')
                 .trim()
                 .slice(0, 300),
@@ -525,6 +567,7 @@ const buildTelecomOffer = (options: TelecomOfferOptions): ParsedPromotion => {
                     calculationMode !== 'INFORMATION_ONLY',
                 telecomTiers: tiers,
                 ...(membershipMode && { telecomModes: [membershipMode] }),
+                ...(daysOfWeek.length > 0 && { daysOfWeek }),
                 ...(options.minSpend && { minSpend: options.minSpend }),
                 ...(options.eligibleItemSummary && {
                     eligibleItemSummary: options.eligibleItemSummary,
@@ -889,6 +932,7 @@ const sktFieldEvidence = (
     'action.maxBenefit': unique(options.maxBenefitLines),
     'condition.telecomTiers': [description],
     'condition.telecomModes': [description],
+    'condition.daysOfWeek': parsePromotionWeekdays(description).length > 0 ? [description] : [],
     'condition.minSpend': [options.minSpendLine ?? description].filter(Boolean) as string[],
     'condition.applicabilityScope': [options.scopeLine].filter(Boolean) as string[],
     'condition.eligibleItemSummary': [options.scopeLine].filter(Boolean) as string[],

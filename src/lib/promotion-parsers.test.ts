@@ -4,6 +4,7 @@ import {
     parseLguplusVipKokBenefits,
     parseNaverPayPromotions,
     parseParisMembershipHtml,
+    parsePromotionWeekdays,
     parseSktMembershipHtml,
     parseTousLesJoursHtml,
     resolveOfficialBrand,
@@ -385,6 +386,34 @@ describe('promotion source parsers', () => {
                 '<li>할인형 고객님의 경우, VOD 상품에 한해 포인트를 사용하실 수 있으며 월정액 상품은 포인트를 사용하실 수 없습니다.</li></ul>',
         });
         expect(btv.offer.condition.applicabilityScope).toBe('STORE_WIDE');
+    });
+
+    it('keeps an SKT weekday-only item benefit on its weekday and says so in the title', () => {
+        const [offer] = parseSktMembershipHtml(`
+            <a class="benefit-box" data-id="21">
+                <span class="brand">GS25</span>
+                <dl><dt>할인형</dt><dd><div class="info"><i class="badge-circle vip"></i><i class="badge-circle gold"></i><i class="badge-circle silver"></i>매주 화요일, 프레시 푸드 1천 원당 200원 할인</div></dd></dl>
+            </a>
+        `, 'https://example.com/list.do', {
+            '21': '<ul><li>* 할인 제외 상품: 행사 상품(1+1, 2+1, 증정, 할인)</li></ul>',
+        });
+
+        expect(offer.offer.condition.daysOfWeek).toEqual(['TUE']);
+        expect(offer.offer.title).toBe('GS25 VIP/GOLD/SILVER 화요일 대상 상품 20% 할인');
+        expect(offer.fieldEvidence?.['condition.daysOfWeek']?.[0]).toContain('매주 화요일');
+    });
+
+    it.each([
+        ['매주 화요일, 프레시 푸드 할인', ['TUE']],
+        ['매주 화·목요일 10% 할인', ['TUE', 'THU']],
+        ['매주 수, 일요일 할인', ['WED', 'SUN']],
+        ['매주 월~금요일 점심 할인', ['MON', 'TUE', 'WED', 'THU', 'FRI']],
+        ['매주 주말 할인', ['SAT', 'SUN']],
+        ['11/4(화) 하루 할인', []],
+        ['매주 1회 할인', []],
+        ['일 최대 1회, 화요일 제외', []],
+    ])('reads the recurring weekdays in %s', (text, days) => {
+        expect(parsePromotionWeekdays(text)).toEqual(days);
     });
 
     it('still asks to confirm SKT benefits limited to some stores', () => {
