@@ -143,11 +143,13 @@ function PaymentAppButton({
     platform,
     origin,
     preview,
+    onOpen,
 }: {
     action: PaymentAppAction;
     platform: PaymentAppPlatform;
     origin: string;
     preview: boolean;
+    onOpen?: () => void;
 }) {
     const { preferences, setHidden } = usePaymentAppPreferences();
     const { notOpenedAppId, watch, clear } = useAppOpenWatcher();
@@ -184,7 +186,10 @@ function PaymentAppButton({
         <div className="space-y-2" data-testid={`payment-app-${action.appId}`}>
             <a
                 href={buildPaymentAppHref(action.appId, link, platform, origin)}
-                onClick={() => watch(action.appId)}
+                onClick={() => {
+                    watch(action.appId);
+                    onOpen?.();
+                }}
                 aria-label={preview ? (action.title ?? app.name) + ' ' + link.label + ' 열기' : undefined}
                 className={preview ? buttonClass : 'flex min-h-11 w-full items-center justify-center gap-1.5 rounded-2xl bg-gray-900 px-4 text-xs font-black text-white'}
             >
@@ -218,7 +223,12 @@ function PaymentAppButton({
 }
 
 /** Buttons that open the payment or membership app. Shown only on phones. */
-export function PaymentAppButtons({ actions, preview = false }: { actions: PaymentAppAction[]; preview?: boolean }) {
+export function PaymentAppButtons({ actions, preview = false, onOpen }: {
+    actions: PaymentAppAction[];
+    preview?: boolean;
+    /** Called when a button sends the user to its app. */
+    onOpen?: () => void;
+}) {
     const platform = usePaymentAppPlatform();
     const origin = useOrigin();
     if (actions.length === 0) return null;
@@ -226,7 +236,7 @@ export function PaymentAppButtons({ actions, preview = false }: { actions: Payme
     return (
         <div className={preview ? clsx('mt-4 grid gap-2', actions.length === 2 && 'grid-cols-2') : 'mt-3 space-y-3'}>
             {actions.map(action => (
-                <PaymentAppButton key={action.appId} action={action} platform={platform} origin={origin} preview={preview} />
+                <PaymentAppButton key={action.appId} action={action} platform={platform} origin={origin} preview={preview} onOpen={onOpen} />
             ))}
         </div>
     );

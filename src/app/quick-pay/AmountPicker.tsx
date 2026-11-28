@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { PaymentAppButtons } from '@/components/payment/PaymentAppButtons';
 import { calculateBestCombinations, type CombinationEngineInput } from '@/utils/combination';
@@ -8,7 +8,10 @@ import { getFundingLabel } from '@/utils/combinationPresentation';
 import { getPayChoiceActions, getPaymentAppActions, isTMembershipPartner } from '@/utils/paymentAppLinks';
 import { KtBarcode } from './KtBarcode';
 import { getOpenablePayIds } from '@/utils/paymentPreferences';
-import { findAmountBrackets, formatBracketBenefit, getCombinationActionKey, pickSteadyCombination } from './amountBrackets';
+import { findAmountBrackets, formatBracketBenefit, formatBracketRange, getCombinationActionKey, pickSteadyCombination } from './amountBrackets';
+import { usePaymentReturn, type PendingPayment } from './pendingPayment';
+import { RecordPaymentSheet } from './RecordPaymentSheet';
+import type { BenefitCombination } from '@/types';
 
 const demoCards = ['shinhan_heyoung', 'kb_nori2_check_kbpay', 'kb_nori2_student', 'tossbank_check_offline'];
 type Input = Omit<CombinationEngineInput, 'amount'>;
@@ -20,13 +23,20 @@ function StepTitle({ number, title }: { number: number; title: string }) {
     </h3>;
 }
 
-export function AmountPicker({ input, ownedCards, demo, month }: {
+export function AmountPicker({ input, ownedCards, demo, month, onRecord }: {
     input: Input;
     ownedCards: Input['cards'];
     demo: boolean;
     month: string;
+    /** Saves a payment made from a bracket. Resolves false when it was not saved. Absent in the demo. */
+    onRecord?: (
+        combination: BenefitCombination,
+        amount: number,
+        confirmedConditionIds: ReadonlySet<string>,
+    ) => Promise<boolean>;
 }) {
     const [selected, setSelected] = useState<number | null>(null);
+    const [recordingFrom, setRecordingFrom] = useState<number | null>(null);
     const [carrier, setCarrier] = useState<'skt' | 'kt'>('skt');
     const context = useMemo((): Input => {
         if (!demo) return { ...input, cards: ownedCards };
@@ -46,6 +56,21 @@ export function AmountPicker({ input, ownedCards, demo, month }: {
                 ? pickSteadyCombination(choices, at(amount + 100)[0]) : choices[0];
         }, getCombinationActionKey);
     }, [context]);
+    const brandId = context.target.kind === 'BRAND' ? context.target.brand.id : '';
+    const canRecord = Boolean(onRecord) && !demo && brandId !== '';
+    const { markOpened, clear } = usePaymentReturn(brandId, useCallback((payment: PendingPayment) => {
+        if (canRecord) setRecordingFrom(payment.bracketFrom);
+    }, [canRecord]));
+    const calculateAt = useCallback((amount: number, confirmed: ReadonlySet<string>) => (
+        calculateBestCombinations({ ...context, amount, confirmedConditionIds: [...confirmed] }).combinations
+    ), [context]);
+    const recordingIndex = recordingFrom === null ? -1 : brackets.findIndex(range => range.from === recordingFrom);
+    const recordingRange = recordingIndex >= 0 ? brackets[recordingIndex] : undefined;
+    const closeRecording = () => {
+        clear();
+        setRecordingFrom(null);
+    };
+    const onOpenApp = (from: number) => (canRecord ? () => markOpened(from) : undefined);
     const partner = !context.isOnline && isTMembershipPartner(context.promotions,
         context.target.kind === 'BRAND' ? context.target.brand.id : undefined, context.profile.telecomMemberships);
     return (
@@ -118,13 +143,13 @@ export function AmountPicker({ input, ownedCards, demo, month }: {
                                         {partner && !discounts.some(step => step.providerId === 'skt') &&
                                             <p className="mt-1 text-xs text-slate-600">대상 상품에 한해 할인·적립</p>}
                                         {hasKt && <KtBarcode demo={demo} />}
-                                        {!context.isOnline && <PaymentAppButtons preview actions={getPaymentAppActions(result, 'DISCOUNT', { tMembershipPartner: partner })} />}
+                                        {!context.isOnline && <PaymentAppButtons preview actions={getPaymentAppActions(result, 'DISCOUNT', { tMembershipPartner: partner })} onOpen={onOpenApp(range.from)} />}
                                     </div>}
                                     <div><StepTitle number={showMembership ? 2 : 1} title="결제" />
                                         <p className="mt-2 text-lg font-extrabold">{[result.payProviderName, getFundingLabel(result)].filter(Boolean).join(' · ')}</p>
-                                        <PaymentAppButtons preview actions={payActions} />
+                                        <PaymentAppButtons preview actions={payActions} onOpen={onOpenApp(range.from)} />
                                         {payOptions.length > 0 && <>
-                                            <PaymentAppButtons preview actions={payOptions} />
+                                            <PaymentAppButtons preview actions={payOptions} onOpen={onOpenApp(range.from)} />
                                             <p className="mt-2 font-system text-[10px] text-slate-600">앱에서 연결 카드와 혜택 적용 여부를 확인하세요</p>
                                         </>}
                                     </div>
@@ -132,11 +157,24 @@ export function AmountPicker({ input, ownedCards, demo, month }: {
                                     {result.requiredChecks.map(check => <p key={check} className="text-sm text-amber-900">{check}</p>)}
                                 </>}
                                 {!hasBenefit && <p className="text-sm font-semibold">이 구간에서 확인된 혜택이 없어요.</p>}
+                                {canRecord && <button type="button" onClick={() => setRecordingFrom(range.from)}
+                                    className="min-h-12 w-full rounded-xl border border-slate-300 bg-white text-sm font-extrabold text-slate-800 active:bg-slate-100">
+                                    결제했어요 · 기록하기
+                                </button>}
                             </div>}
                         </div>
                     );
                 })}
             </div>
+            {recordingRange && onRecord && context.target.kind === 'BRAND' && <RecordPaymentSheet
+                brandName={context.target.brand.name}
+                hint={brackets.length === 1 ? '추천한 방법으로 결제했어요'
+                    : `${formatBracketRange(recordingRange, recordingIndex === 0)} 구간을 보고 결제했어요`}
+                opened={recordingRange.low}
+                calculate={calculateAt}
+                onRecord={onRecord}
+                onClose={closeRecording}
+            />}
         </section>
     );
 }

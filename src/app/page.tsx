@@ -30,6 +30,7 @@ import { IconByName } from '@/components/ui/IconByName';
 import { NumericKeypad } from '@/components/ui/NumericKeypad';
 import { MonthlyPerformanceReminder } from '@/components/performance/MonthlyPerformanceReminder';
 import { AmountPicker } from './quick-pay/AmountPicker';
+import { getRecordedPaymentMessage, usePaymentRecorder } from '@/hooks/usePaymentRecorder';
 import { BrandLogo } from '@/components/design-lab/BrandLogo';
 import { BrandDiscovery } from '@/components/brand/BrandDiscovery';
 import { CardBenefitSupportCard } from '@/components/catalog/CardBenefitSupportCard';
@@ -84,7 +85,6 @@ import {
     GENERAL_PAYMENT_LABEL,
     getPaymentTargetHref,
     normalizeGeneralPaymentLabel,
-    toPaymentTargetSnapshot,
 } from '@/utils/paymentTarget';
 import { getTelecomTierOptions, matchTelecomTierOption } from '@/utils/telecomTiers';
 
@@ -375,7 +375,6 @@ function HomePageContent() {
         appDataError,
         selectedBrandId,
         setSelectedBrandId,
-        addTransaction,
         updatePerformance,
         setWorkspacePreferences,
     } = useAppStore();
@@ -455,6 +454,11 @@ function HomePageContent() {
             : serverRules,
         [catalog, serverRules]
     );
+    const recordPayment = usePaymentRecorder({
+        cards,
+        catalogVersion: catalog?.catalogVersion,
+        onBrandRecorded: recordBrandVisit,
+    });
 
     const urlBrandId = searchParams.get('brand');
     const urlSelectsGeneralPayment = searchParams.get('general') === '1';
@@ -1129,73 +1133,17 @@ function HomePageContent() {
         recordInFlight.current = true;
         setIsRecording(true);
         try {
-            const currentPerformance = selectedCombination.cardId
-                ? performances.find(item => (
-                    item.cardId === selectedCombination.cardId &&
-                    item.performanceMonth === performancePeriod.benefitMonth
-                ))
-                : undefined;
-            const transaction = storageMode === 'guest'
-                ? await localWorkspaceClient.createTransaction({
-                    paymentTarget: toPaymentTargetSnapshot(currentPaymentTarget),
-                    amount,
-                    ...(eligibleItemAmount !== undefined && { eligibleItemAmount }),
-                    combination: selectedCombination,
-                    ...(selectedCombination.cardId && {
-                        card: cards.find(card => card.id === selectedCombination.cardId),
-                    }),
-                    catalogVersion: catalog?.catalogVersion ?? 'unknown',
-                })
-                    : currentPaymentTarget.kind === 'BRAND'
-                    ? await apiClient.createCombinationTransaction({
-                        brandId: currentPaymentTarget.brand.id,
-                        amount,
-                        ...(eligibleItemAmount !== undefined && { eligibleItemAmount }),
-                        isOnline: isOnlinePurchase,
-                        confirmedConditionIds: [...confirmedConditionIds],
-                        combinationId: selectedCombination.id,
-                    })
-                    : (() => {
-                        throw new Error('일반 결제 기록은 기기 저장 모드에서 사용할 수 있습니다.');
-                    })();
-            addTransaction(transaction);
-            if (transaction.cardId && transaction.performanceContributionAmount) {
-                updatePerformance({
-                    cardId: transaction.cardId,
-                    performanceMonth: performancePeriod.benefitMonth,
-                    amount: (currentPerformance?.amount ?? 0) +
-                        transaction.performanceContributionAmount,
-                    ...(currentPerformance?.targetAmount !== undefined && {
-                        targetAmount: currentPerformance.targetAmount,
-                    }),
-                });
-            }
-            if (currentPaymentTarget.kind === 'BRAND') {
-                recordBrandVisit(currentPaymentTarget.brand.id);
-            }
-            const performanceBefore = currentPerformance?.amount ?? 0;
-            const performanceAfter = transaction.performanceContribution?.status === 'UNKNOWN'
-                ? undefined
-                : transaction.performanceContribution
-                ? performanceBefore + transaction.performanceContribution.amount
-                : transaction.performanceContributionAmount
-                    ? performanceBefore + transaction.performanceContributionAmount
-                    : undefined;
-            setRecordReceipt({
-                transaction,
-                ...(performanceAfter !== undefined && {
-                    performanceBefore,
-                    performanceAfter,
-                }),
+            const recorded = await recordPayment({
+                target: currentPaymentTarget,
+                amount,
+                ...(eligibleItemAmount !== undefined && { eligibleItemAmount }),
+                isOnline: isOnlinePurchase,
+                combination: selectedCombination,
+                confirmedConditionIds,
             });
-            addToast(
-                transaction.performanceContribution?.status === 'UNKNOWN'
-                    ? '결제를 기록했어요 · 카드 실적 반영 여부는 카드사에서 확인해주세요.'
-                    : transaction.performanceContributionAmount
-                    ? `기록 완료 · 예상 실적에 ${formatWon(transaction.performanceContributionAmount)} 반영`
-                    : '선택한 혜택 조합을 기록했습니다.',
-                'success'
-            );
+            if (!recorded) return;
+            setRecordReceipt(recorded);
+            addToast(getRecordedPaymentMessage(recorded.transaction, formatWon), 'success');
         } catch (error) {
             addToast(getErrorMessage(error, '결제 기록을 저장하지 못했습니다.'), 'error');
         } finally {
@@ -1507,6 +1455,31 @@ function HomePageContent() {
                             brandCategoryById: new Map(brands.map(brand => [brand.id, brand.categoryId])),
                         }}
                         ownedCards={recommendationCards}
+                        onRecord={async (combination, paidAmount, confirmed) => {
+                            try {
+                                const recorded = await recordPayment({
+                                    target: quickPayBrand,
+                                    amount: paidAmount,
+                                    isOnline: isOnlinePurchase,
+                                    combination,
+                                    confirmedConditionIds: confirmed,
+                                });
+                                if (!recorded) return false;
+                                const { transaction } = recorded;
+                                addToast([
+                                    `${formatWon(paidAmount)} 기록`,
+                                    `혜택 ${formatWon(transaction.confirmedValue ?? combination.confirmedValue)}`,
+                                    ...(transaction.performanceContribution?.status !== 'UNKNOWN' &&
+                                        transaction.performanceContributionAmount
+                                        ? [`실적 +${formatWon(transaction.performanceContributionAmount)}`]
+                                        : []),
+                                ].join(' · '), 'success');
+                                return true;
+                            } catch (error) {
+                                addToast(getErrorMessage(error, '결제 기록을 저장하지 못했습니다.'), 'error');
+                                return false;
+                            }
+                        }}
                     /> : <p role="status">{isCatalogLoading ? '혜택을 불러오는 중이에요' : '혜택 정보를 불러오지 못했어요'}</p>
                 )}
                 {quickPayBrand && !quickPayPreview && (
