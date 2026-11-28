@@ -19,7 +19,8 @@
     "OPENAI_API_KEY",
     "KAKAOPAY_GOODDEAL_UPLOAD_TOKEN",
     "CATALOG_SYNC_TOKEN",
-    "DISCORD_WEBHOOK_URL"
+    "DISCORD_WEBHOOK_URL",
+    "KAKAO_REST_API_KEY"
   ],
   "resources": {
     "memoryMiB": 768,
