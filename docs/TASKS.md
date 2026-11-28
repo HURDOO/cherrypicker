@@ -581,7 +581,8 @@
 - 진행 기록 (2026-11-26):
   - 커밋: `8c27d78`(요일 한정 혜택), `2deb46e`(홈 디자인·글꼴), `18995a3`(`map-view` 병합).
   - 검증: `npm run lint`, `npm test`(103개 파일, 1004개), `npm run build` 통과. 버린 DB의 production 서버와 headless Chrome(1280px, 390px)에서 첫 설정(카드 1장·실적 구간·통신사) → 첫 추천 → CU 금액 키패드, `/map`의 실제 주변 매장·핀·바텀시트를 확인했고 콘솔 오류와 가로 넘침은 없었다.
-  - 남은 일: 운영 배포(사용자 승인), 운영 카카오 REST 키 설정, 실기기 확인(사용자). 지도 타일은 `tile.openstreetmap.org`를 직접 쓰므로 사용자가 늘면 타일 제공처를 정해야 한다.
+  - 배포 (2026-11-28, 사용자 승인): `deploy.json`에 `KAKAO_REST_API_KEY`를 선택 secret으로 선언(`2ab8db7`)한 이미지를 사용자가 대시보드에서 배포하고, 키 입력 뒤 같은 이미지로 재배포했다. 운영 status `healthy`·`secretsReady`, 공개 `/api/health`·`/`·`/map` 200, 운영 `/api/nearby-stores`가 강남역 좌표에서 카카오 출처 매장 45곳을 돌려준다.
+  - 남은 일: 실기기 확인(사용자). 지도 타일은 `tile.openstreetmap.org`를 직접 쓰므로 사용자가 늘면 타일 제공처를 정해야 한다.
 
 ## [x] TASK-08 — 확실한 삭제 감지 후보를 자동 만료
 
