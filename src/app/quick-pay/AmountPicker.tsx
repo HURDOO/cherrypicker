@@ -2,10 +2,10 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { PaymentAppButtons } from '@/components/payment/PaymentAppButtons';
+import { PayChoicePreview, PaymentAppButtons } from '@/components/payment/PaymentAppButtons';
 import { calculateBestCombinations, type CombinationEngineInput } from '@/utils/combination';
 import { getFundingLabel } from '@/utils/combinationPresentation';
-import { cardPayAction, getPayChoiceActions, getPaymentAppActions, membershipPartnerProviderIds } from '@/utils/paymentAppLinks';
+import { getPayChoiceActions, getPaymentAppActions, membershipPartnerProviderIds } from '@/utils/paymentAppLinks';
 import { getOpenablePayIds } from '@/utils/paymentPreferences';
 import { findAmountBrackets, formatBracketBenefit, formatBracketRange, getCombinationActionKey, pickSteadyCombination } from './amountBrackets';
 import { usePaymentReturn, type PendingPayment } from './pendingPayment';
@@ -99,7 +99,6 @@ export function AmountPicker({ input, ownedCards, demo, month, onRecord }: {
                     const [baseBenefit, cap] = benefit.split(' · ');
                     const [rangeStart, rangeEnd] = baseBenefit.split('~');
                     const choices = result && !context.isOnline ? getPayChoiceActions(result, getOpenablePayIds(context.profile.enabledPayProviderIds)) : undefined;
-                    const payOptions = [choices?.naverpay, choices?.kakaopay].filter(action => action !== undefined);
                     const payActions = result && !context.isOnline ? getPaymentAppActions(result, 'PAY', {
                         brandId: context.target.kind === 'BRAND' ? context.target.brand.id : undefined,
                     }) : [];
@@ -153,9 +152,7 @@ export function AmountPicker({ input, ownedCards, demo, month, onRecord }: {
                                     <div><StepTitle number={showMembership ? 2 : 1} title="결제" />
                                         <p className="mt-2 text-lg font-extrabold">{[result.payProviderName, getFundingLabel(result)].filter(Boolean).join(' · ')}</p>
                                         <PaymentAppButtons preview actions={payActions} onOpen={onOpenApp(range.from)} />
-                                        {choices && <PaymentAppButtons preview actions={[cardPayAction(), ...payOptions]} onOpen={onOpenApp(range.from)} />}
-                                        {payOptions.length > 0 &&
-                                            <p className="mt-2 font-system text-[10px] text-slate-600">앱에서 연결 카드와 혜택 적용 여부를 확인하세요</p>}
+                                        {choices && <PayChoicePreview choices={choices} onOpen={onOpenApp(range.from)} />}
                                     </div>
                                     {benefit !== '혜택 없음' && <p className="pt-2 text-sm font-extrabold text-slate-900"><span aria-hidden="true">▶ </span>예상 혜택 {benefit}</p>}
                                     {result.requiredChecks.map(check => <p key={check} className="text-sm text-amber-900">{check}</p>)}

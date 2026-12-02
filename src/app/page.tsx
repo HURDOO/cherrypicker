@@ -70,7 +70,7 @@ import {
 } from '@/utils/paymentAppLinks';
 import { PaymentAppButtons, PaymentMethodPicker } from '@/components/payment/PaymentAppButtons';
 import InstallAppCard, { markFirstRecommendationForInstallCard } from '@/components/install/InstallAppCard';
-import { getEffectiveDefaultMethod, getOpenablePayIds } from '@/utils/paymentPreferences';
+import { getOpenablePayIds } from '@/utils/paymentPreferences';
 import { buildPromotionUsage } from '@/utils/promotionUsage';
 import {
     getCombinationIntent,
@@ -868,10 +868,6 @@ function HomePageContent() {
             actions: payChoiceActions,
             cardName: selectedCombination?.cardName,
             cardCompany: selectedCard?.company,
-            defaultMethod: getEffectiveDefaultMethod(
-                workspacePreferences.payment,
-                benefitProfile.enabledPayProviderIds,
-            ),
         }
         : undefined;
     const selectedCardSupport = selectedCombination?.cardId

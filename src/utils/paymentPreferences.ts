@@ -1,4 +1,5 @@
 import type {
+    PaymentMethodId,
     PaymentOpenMode,
     PaymentPayId,
     PaymentPreferences,
@@ -13,6 +14,8 @@ export const PAYMENT_PAY_NAMES: Record<PaymentPayId, string> = {
 /** Samsung Pay mode is the one the owner confirmed keeps the card benefit (Shinhan via KakaoPay). */
 export const DEFAULT_PAYMENT_OPEN_MODE: PaymentOpenMode = 'SAMSUNG_PAY';
 const MAX_ROUTE_CHECKS = 100;
+/** The card (Samsung Pay) first, then KakaoPay, then Naver Pay. */
+export const DEFAULT_PAYMENT_METHOD_ORDER: readonly PaymentMethodId[] = ['CARD', 'kakaopay', 'naverpay'];
 
 export const isPaymentPayId = (value: unknown): value is PaymentPayId =>
     typeof value === 'string' && (PAYMENT_PAY_IDS as readonly string[]).includes(value);
@@ -20,14 +23,24 @@ export const isPaymentPayId = (value: unknown): value is PaymentPayId =>
 const isOpenMode = (value: unknown): value is PaymentOpenMode =>
     value === 'CODE' || value === 'SAMSUNG_PAY';
 
+const isPaymentMethodId = (value: unknown): value is PaymentMethodId =>
+    value === 'CARD' || isPaymentPayId(value);
+
+/** Known methods in the given order without repeats, then any missing ones in the default order. */
+const completeMethodOrder = (order: readonly unknown[]): PaymentMethodId[] => {
+    const known = [...new Set(order.filter(isPaymentMethodId))];
+    return [...known, ...DEFAULT_PAYMENT_METHOD_ORDER.filter(method => !known.includes(method))];
+};
+
 export const createDefaultPaymentPreferences = (): PaymentPreferences => ({
-    defaultMethod: 'CARD',
+    defaultMethod: DEFAULT_PAYMENT_METHOD_ORDER[0],
+    methodOrder: [...DEFAULT_PAYMENT_METHOD_ORDER],
     openModes: {},
     routeChecks: [],
 });
 
 export const hasMeaningfulPaymentPreferences = (value: PaymentPreferences) => (
-    value.defaultMethod !== 'CARD' ||
+    value.methodOrder.some((method, index) => method !== DEFAULT_PAYMENT_METHOD_ORDER[index]) ||
     Object.keys(value.openModes).length > 0 ||
     value.routeChecks.length > 0
 );
@@ -47,9 +60,10 @@ export function parsePaymentPreferences(value: unknown, label: string): PaymentP
         throw new Error(`${label} workspace의 결제수단 설정이 올바르지 않습니다.`);
     }
     const record = value as Record<string, unknown>;
-    const defaultMethod = record.defaultMethod === 'CARD' || isPaymentPayId(record.defaultMethod)
-        ? record.defaultMethod
-        : 'CARD';
+    // Before the order existed, a pay the user picked as default led and the rest kept the default order.
+    const methodOrder = completeMethodOrder(Array.isArray(record.methodOrder)
+        ? record.methodOrder
+        : isPaymentPayId(record.defaultMethod) ? [record.defaultMethod] : []);
     const openModes: PaymentPreferences['openModes'] = {};
     if (record.openModes && typeof record.openModes === 'object') {
         Object.entries(record.openModes as Record<string, unknown>).forEach(([payId, mode]) => {
@@ -85,7 +99,8 @@ export function parsePaymentPreferences(value: unknown, label: string): PaymentP
         });
     }
     return {
-        defaultMethod,
+        defaultMethod: methodOrder[0],
+        methodOrder,
         openModes,
         routeChecks: routeChecks.slice(-MAX_ROUTE_CHECKS),
     };
@@ -137,23 +152,33 @@ export const getOpenablePayIds = (enabledPayIds: readonly string[]): PaymentPayI
     return PAYMENT_PAY_IDS.filter(payId => owned.has(payId));
 };
 
-/** The default falls back to the card when its pay is no longer one the user has. */
-export const getEffectiveDefaultMethod = (
+/** Saves a new order, keeping `defaultMethod` in step for older app versions. */
+export const setPaymentMethodOrder = (
     preferences: PaymentPreferences,
-    enabledPayIds: readonly string[],
-): 'CARD' | PaymentPayId => (
-    preferences.defaultMethod !== 'CARD' &&
-    getOpenablePayIds(enabledPayIds).includes(preferences.defaultMethod)
-        ? preferences.defaultMethod
-        : 'CARD'
-);
+    order: readonly PaymentMethodId[],
+): PaymentPreferences => {
+    const methodOrder = completeMethodOrder(order);
+    return { ...preferences, methodOrder, defaultMethod: methodOrder[0] };
+};
 
-/** The default method first, then the card, then the other pays. */
+/** Moves one method up (-1) or down (+1) in the order. */
+export function movePaymentMethod(
+    order: readonly PaymentMethodId[],
+    method: PaymentMethodId,
+    delta: -1 | 1,
+): PaymentMethodId[] {
+    const from = order.indexOf(method);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= order.length) return [...order];
+    const next = [...order];
+    [next[from], next[to]] = [next[to], next[from]];
+    return next;
+}
+
+/** The methods this payment can use, in the user's order. */
 export function orderPayMethods(
-    payIds: readonly PaymentPayId[],
-    defaultMethod: 'CARD' | PaymentPayId,
-): Array<'CARD' | PaymentPayId> {
-    const methods: Array<'CARD' | PaymentPayId> = ['CARD', ...payIds];
-    const first = methods.includes(defaultMethod) ? defaultMethod : 'CARD';
-    return [first, ...methods.filter(method => method !== first)];
+    available: readonly PaymentMethodId[],
+    methodOrder: readonly PaymentMethodId[],
+): PaymentMethodId[] {
+    return completeMethodOrder(methodOrder).filter(method => available.includes(method));
 }

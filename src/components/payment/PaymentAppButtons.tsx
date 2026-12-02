@@ -6,7 +6,7 @@ import clsx from 'clsx';
 import { CreditCard, ExternalLink } from 'lucide-react';
 import { usePaymentAppPreferences } from '@/hooks/usePaymentAppPreferences';
 import { useWorkspacePaymentPreferences } from '@/hooks/useWorkspacePaymentPreferences';
-import type { PaymentOpenMode, PaymentPayId, PaymentPreferences } from '@/types';
+import type { PaymentMethodId, PaymentOpenMode, PaymentPayId, PaymentPreferences } from '@/types';
 import {
     appStoreUrl,
     buildPaymentAppHref,
@@ -23,6 +23,7 @@ import {
     getOpenMode,
     getPayRouteStatus,
     orderPayMethods,
+    PAYMENT_PAY_IDS,
     PAYMENT_PAY_NAMES,
     setPayRouteCheck,
     type PayRouteStatus,
@@ -32,6 +33,7 @@ import { MembershipBarcode } from './MembershipBarcode';
 // If the page is still on screen this long after a tap, the app did not open.
 const APP_OPEN_TIMEOUT_MS = 1600;
 
+const SAMSUNG_WALLET_LOGO_URL = '/brand-logos/providers/samsungwallet.png';
 const PAY_LOGO_URLS: Record<PaymentPayId, string> = {
     kakaopay: '/brand-logos/providers/kakaopay.png',
     naverpay: '/brand-logos/providers/naverpay.png',
@@ -141,7 +143,7 @@ const QUICK_APP_STYLES: Record<PaymentAppId, { logo?: string; color: string }> =
     tmembership: { logo: 'skt', color: 'bg-[#3617ce]/25 text-[#552619]' },
     ktmembership: { logo: 'kt', color: 'bg-[#e8212a]/15 text-[#5c0a0e]' },
     uplusone: { logo: 'lguplus', color: 'bg-[#e6007e]/15 text-[#5c0033]' },
-    samsungwallet: { color: 'bg-[#1428a0]/15 text-[#0b1660]' },
+    samsungwallet: { logo: 'samsungwallet', color: 'bg-[#1428a0]/15 text-[#0b1660]' },
 };
 
 function PaymentAppButton({
@@ -366,20 +368,35 @@ function RouteCheckPrompt({
     );
 }
 
+/** What the card method is called: Samsung Pay where the button opens it, the plain card elsewhere. */
+export const cardMethodName = (opensSamsungPay: boolean) => (opensSamsungPay ? '삼성페이' : '카드로 내기');
+
+function MoreMethodsToggle({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
+    return (
+        <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={onToggle}
+            className="min-h-11 shrink-0 whitespace-nowrap text-[11px] font-bold opacity-70 underline underline-offset-2"
+            data-testid="more-payment-methods"
+        >
+            {expanded ? '접기' : '결제수단 더보기'}
+        </button>
+    );
+}
+
 /**
- * A row of payment methods for a plain card payment, where no pay adds a benefit.
- * Each pay opens its app in one tap with the saved mode; the card itself needs no app.
+ * Payment methods for a plain card payment, where no pay adds a benefit. Only the user's first
+ * method shows; the rest open under "결제수단 더보기". Each one opens its app in one tap.
  */
 export function PaymentMethodPicker({
     actions,
     cardName,
     cardCompany,
-    defaultMethod,
 }: {
     actions: Partial<Record<PaymentPayId, PaymentAppAction>>;
     cardName?: string;
     cardCompany?: string;
-    defaultMethod: 'CARD' | PaymentPayId;
 }) {
     const platform = usePaymentAppPlatform();
     const origin = useOrigin();
@@ -388,6 +405,7 @@ export function PaymentMethodPicker({
     const openModeFor = useOpenMode();
     const { notOpenedAppId, watch, clear } = useAppOpenWatcher();
     const [openedPayId, setOpenedPayId] = useState<PaymentPayId | null>(null);
+    const [expanded, setExpanded] = useState(false);
 
     const payIds = (Object.keys(actions) as PaymentPayId[])
         .filter(payId => !preferences.hiddenAppIds.includes(actions[payId]!.appId));
@@ -397,12 +415,78 @@ export function PaymentMethodPicker({
         ? walletAction
         : undefined;
 
-    const methods = orderPayMethods(payIds, defaultMethod);
+    const methods = orderPayMethods(['CARD', ...payIds], payment.methodOrder);
+    const shown = expanded ? methods : methods.slice(0, 1);
     const statusOf = (payId: PaymentPayId, mode: PaymentOpenMode) => (
         cardCompany ? getPayRouteStatus(payment, { payId, mode, cardCompany }) : 'UNCHECKED'
     );
     const openedAction = openedPayId ? actions[openedPayId] : undefined;
     const openedMode = openedAction ? openModeFor(openedAction) : undefined;
+    const buttonClass = clsx(
+        'relative flex items-center justify-center rounded-3xl',
+        shown.length === 1 ? 'flex-row gap-3 py-3' : 'flex-col gap-1.5 py-3',
+    );
+    const tappable = 'border border-gray-200 bg-white shadow-[0_3px_0_rgba(17,24,39,0.12)] transition-transform active:translate-y-0.5 active:shadow-none';
+    const iconClass = 'h-12 w-12 rounded-2xl';
+
+    const renderMethod = (method: PaymentMethodId) => {
+        if (method === 'CARD' && cardAction) {
+            const link = cardAction.links[0];
+            return (
+                <a
+                    key="CARD"
+                    href={buildPaymentAppHref(cardAction.appId, link, platform, origin)}
+                    onClick={() => {
+                        setOpenedPayId(null);
+                        watch(cardAction.appId);
+                    }}
+                    aria-label={`${cardName ?? '추천 카드'}로 결제, 삼성페이 열기`}
+                    className={clsx(buttonClass, tappable)}
+                    data-testid="pay-method-CARD"
+                >
+                    <StatusMark status="CARD" />
+                    {/* eslint-disable-next-line @next/next/no-img-element -- small static app icon */}
+                    <img src={SAMSUNG_WALLET_LOGO_URL} alt="" className={iconClass} />
+                    <span className="text-xs font-black text-gray-900">{cardMethodName(true)}</span>
+                </a>
+            );
+        }
+        if (method === 'CARD') {
+            return (
+                <div
+                    key="CARD"
+                    className={clsx(buttonClass, 'border border-dashed border-gray-300 bg-white/50')}
+                    data-testid="pay-method-CARD"
+                >
+                    <StatusMark status="CARD" />
+                    <span className={clsx(iconClass, 'flex items-center justify-center bg-gray-100 text-gray-600')}>
+                        <CreditCard className="h-6 w-6" aria-hidden="true" />
+                    </span>
+                    <span className="text-xs font-black text-gray-700">{cardMethodName(false)}</span>
+                </div>
+            );
+        }
+        const action = actions[method]!;
+        const link = pickLink(action.links, openModeFor(action) ?? 'SAMSUNG_PAY');
+        return (
+            <a
+                key={method}
+                href={buildPaymentAppHref(action.appId, link, platform, origin)}
+                onClick={() => {
+                    setOpenedPayId(method);
+                    watch(action.appId);
+                }}
+                aria-label={`${PAYMENT_PAY_NAMES[method]} ${link.label}로 열기`}
+                className={clsx(buttonClass, tappable)}
+                data-testid={`pay-method-${method}`}
+            >
+                <StatusMark status={statusOf(method, link.mode)} />
+                {/* eslint-disable-next-line @next/next/no-img-element -- small static app icon */}
+                <img src={PAY_LOGO_URLS[method]} alt="" className={iconClass} />
+                <span className="text-xs font-black text-gray-900">{PAYMENT_PAY_NAMES[method]}</span>
+            </a>
+        );
+    };
 
     return (
         <div className="mt-3 space-y-2" data-testid="payment-method-picker">
@@ -417,89 +501,18 @@ export function PaymentMethodPicker({
             </div>
             <div
                 className="grid gap-2 pt-2"
-                style={{ gridTemplateColumns: `repeat(${methods.length}, minmax(0, 1fr))` }}
+                style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}
             >
-                {methods.map(method => {
-                    const isDefault = method === methods[0];
-                    const defaultTag = isDefault && (
-                        <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-gray-900 px-2 py-0.5 text-[9px] font-black leading-none text-white">
-                            기본
-                        </span>
-                    );
-                    if (method === 'CARD' && cardAction) {
-                        const link = cardAction.links[0];
-                        return (
-                            <a
-                                key="CARD"
-                                href={buildPaymentAppHref(cardAction.appId, link, platform, origin)}
-                                onClick={() => {
-                                    setOpenedPayId(null);
-                                    watch(cardAction.appId);
-                                }}
-                                aria-label={`카드로 내기, ${link.label}로 열기`}
-                                className={clsx(
-                                    'relative flex flex-col items-center justify-center gap-1.5 rounded-3xl bg-white py-3 shadow-[0_3px_0_rgba(17,24,39,0.12)] transition-transform active:translate-y-0.5 active:shadow-none',
-                                    isDefault ? 'border-2 border-gray-900' : 'border border-gray-200',
-                                )}
-                                data-testid="pay-method-CARD"
-                            >
-                                {defaultTag}
-                                <StatusMark status="CARD" />
-                                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gray-100 text-gray-700">
-                                    <CreditCard className="h-6 w-6" aria-hidden="true" />
-                                </span>
-                                <span className="text-xs font-black text-gray-900">카드로 내기</span>
-                            </a>
-                        );
-                    }
-                    if (method === 'CARD') {
-                        return (
-                            <div
-                                key="CARD"
-                                className={clsx(
-                                    'relative flex flex-col items-center justify-center gap-1.5 rounded-3xl border border-dashed bg-white/50 py-3',
-                                    isDefault ? 'border-gray-900' : 'border-gray-300',
-                                )}
-                                data-testid="pay-method-CARD"
-                            >
-                                {defaultTag}
-                                <StatusMark status="CARD" />
-                                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gray-100 text-gray-600">
-                                    <CreditCard className="h-6 w-6" aria-hidden="true" />
-                                </span>
-                                <span className="text-xs font-black text-gray-700">카드로 내기</span>
-                            </div>
-                        );
-                    }
-                    const action = actions[method]!;
-                    const link = pickLink(action.links, openModeFor(action) ?? 'SAMSUNG_PAY');
-                    return (
-                        <a
-                            key={method}
-                            href={buildPaymentAppHref(action.appId, link, platform, origin)}
-                            onClick={() => {
-                                setOpenedPayId(method);
-                                watch(action.appId);
-                            }}
-                            aria-label={`${PAYMENT_PAY_NAMES[method]} ${link.label}로 열기`}
-                            className={clsx(
-                                'relative flex flex-col items-center justify-center gap-1.5 rounded-3xl bg-white py-3 shadow-[0_3px_0_rgba(17,24,39,0.12)] transition-transform active:translate-y-0.5 active:shadow-none',
-                                isDefault ? 'border-2 border-gray-900' : 'border border-gray-200',
-                            )}
-                            data-testid={`pay-method-${method}`}
-                        >
-                            {defaultTag}
-                            <StatusMark status={statusOf(method, link.mode)} />
-                            {/* eslint-disable-next-line @next/next/no-img-element -- small static app icon */}
-                            <img src={PAY_LOGO_URLS[method]} alt="" className="h-12 w-12 rounded-2xl" />
-                            <span className="text-xs font-black text-gray-900">{PAYMENT_PAY_NAMES[method]}</span>
-                        </a>
-                    );
-                })}
+                {shown.map(renderMethod)}
             </div>
-            <p className="text-[10px] font-bold opacity-70">
-                {cardAction ? '삼성페이·페이 앱' : '페이 앱'}에서는 {cardName ?? '추천 카드'}로 결제하세요.
-            </p>
+            <div className="flex items-center justify-between gap-2">
+                <p className="text-[10px] font-bold opacity-70">
+                    {cardAction ? '삼성페이·페이 앱' : '페이 앱'}에서는 {cardName ?? '추천 카드'}로 결제하세요.
+                </p>
+                {methods.length > 1 && (
+                    <MoreMethodsToggle expanded={expanded} onToggle={() => setExpanded(!expanded)} />
+                )}
+            </div>
             {notOpenedAppId && (
                 <AppMissingNotice
                     appId={notOpenedAppId}
@@ -525,5 +538,47 @@ export function PaymentMethodPicker({
                 />
             )}
         </div>
+    );
+}
+
+/**
+ * The home amount view's payment buttons for a plain card payment: the user's first method,
+ * with the others under "결제수단 더보기".
+ */
+export function PayChoicePreview({
+    choices,
+    onOpen,
+}: {
+    choices: Partial<Record<PaymentPayId, PaymentAppAction>>;
+    onOpen?: () => void;
+}) {
+    const { payment } = useWorkspacePaymentPreferences();
+    const { preferences } = usePaymentAppPreferences();
+    const platform = usePaymentAppPlatform();
+    const [expanded, setExpanded] = useState(false);
+    const actionOf = (method: PaymentMethodId) => (method === 'CARD' ? cardPayAction() : choices[method]);
+    const actions = orderPayMethods(['CARD', ...PAYMENT_PAY_IDS], payment.methodOrder)
+        .map(actionOf)
+        .filter((action): action is PaymentAppAction => (
+            action !== undefined &&
+            isAppOnPlatform(action.appId, platform) &&
+            !preferences.hiddenAppIds.includes(action.appId)
+        ));
+    if (actions.length === 0) return null;
+    const shown = expanded ? actions : actions.slice(0, 1);
+    return (
+        <>
+            <PaymentAppButtons preview actions={shown} onOpen={onOpen} />
+            <div className="mt-2 flex items-center justify-between gap-2">
+                <p className="font-system text-[10px] text-slate-600">
+                    {shown.some(action => action.payId)
+                        ? '앱에서 연결 카드와 혜택 적용 여부를 확인하세요'
+                        : ''}
+                </p>
+                {actions.length > 1 && (
+                    <MoreMethodsToggle expanded={expanded} onToggle={() => setExpanded(!expanded)} />
+                )}
+            </div>
+        </>
     );
 }

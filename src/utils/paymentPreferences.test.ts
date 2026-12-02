@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
     createDefaultPaymentPreferences,
-    getEffectiveDefaultMethod,
     getOpenMode,
     getOpenablePayIds,
     getPayRouteStatus,
+    hasMeaningfulPaymentPreferences,
+    movePaymentMethod,
     orderPayMethods,
     parsePaymentPreferences,
+    setPaymentMethodOrder,
     setPayRouteCheck,
 } from './paymentPreferences';
 
@@ -28,6 +30,7 @@ describe('payment preferences', () => {
             ],
         }, '로컬')).toEqual({
             defaultMethod: 'CARD',
+            methodOrder: ['CARD', 'kakaopay', 'naverpay'],
             openModes: { kakaopay: 'CODE' },
             routeChecks: [
                 { ...shinhanKakaoSpay, cardBenefitApplied: true, checkedAt: '2026-11-10T01:00:00.000Z' },
@@ -64,16 +67,44 @@ describe('payment preferences', () => {
         expect(getOpenablePayIds([])).toEqual([]);
     });
 
-    it('falls back to the card when the default pay is no longer registered', () => {
-        const kakao = { ...createDefaultPaymentPreferences(), defaultMethod: 'kakaopay' as const };
-        expect(getEffectiveDefaultMethod(kakao, ['kakaopay'])).toBe('kakaopay');
-        expect(getEffectiveDefaultMethod(kakao, ['naverpay'])).toBe('CARD');
+    it('orders Samsung Pay, KakaoPay, then Naver Pay by default', () => {
+        const preferences = createDefaultPaymentPreferences();
+        expect(preferences.methodOrder).toEqual(['CARD', 'kakaopay', 'naverpay']);
+        expect(hasMeaningfulPaymentPreferences(preferences)).toBe(false);
     });
 
-    it('shows the default method first, then the card, then the other pays', () => {
-        expect(orderPayMethods(['kakaopay', 'naverpay'], 'naverpay')).toEqual(['naverpay', 'CARD', 'kakaopay']);
-        expect(orderPayMethods(['kakaopay', 'naverpay'], 'CARD')).toEqual(['CARD', 'kakaopay', 'naverpay']);
+    it('reads a saved order, dropping unknown and repeated methods and adding missing ones', () => {
+        expect(parsePaymentPreferences({
+            methodOrder: ['naverpay', 'tosspay', 'naverpay', 'CARD'],
+        }, '로컬')).toMatchObject({
+            defaultMethod: 'naverpay',
+            methodOrder: ['naverpay', 'CARD', 'kakaopay'],
+        });
+    });
+
+    it('opens workspaces saved before the order with their default pay first', () => {
+        expect(parsePaymentPreferences({ defaultMethod: 'naverpay' }, '로컬').methodOrder)
+            .toEqual(['naverpay', 'CARD', 'kakaopay']);
+        expect(parsePaymentPreferences({ defaultMethod: 'CARD' }, '로컬').methodOrder)
+            .toEqual(['CARD', 'kakaopay', 'naverpay']);
+    });
+
+    it('moves a method and keeps the old default field in step', () => {
+        const moved = movePaymentMethod(['CARD', 'kakaopay', 'naverpay'], 'naverpay', -1);
+        expect(moved).toEqual(['CARD', 'naverpay', 'kakaopay']);
+        expect(movePaymentMethod(moved, 'CARD', -1)).toEqual(moved);
+
+        const saved = setPaymentMethodOrder(createDefaultPaymentPreferences(), ['kakaopay']);
+        expect(saved.methodOrder).toEqual(['kakaopay', 'CARD', 'naverpay']);
+        expect(saved.defaultMethod).toBe('kakaopay');
+        expect(hasMeaningfulPaymentPreferences(saved)).toBe(true);
+    });
+
+    it('shows only the methods this payment can use, in the saved order', () => {
+        expect(orderPayMethods(['CARD', 'kakaopay', 'naverpay'], ['naverpay', 'CARD', 'kakaopay']))
+            .toEqual(['naverpay', 'CARD', 'kakaopay']);
         // A pay whose button is hidden on this phone cannot lead the row.
-        expect(orderPayMethods(['naverpay'], 'kakaopay')).toEqual(['CARD', 'naverpay']);
+        expect(orderPayMethods(['CARD', 'naverpay'], ['kakaopay', 'naverpay', 'CARD']))
+            .toEqual(['naverpay', 'CARD']);
     });
 });

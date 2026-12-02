@@ -136,9 +136,14 @@ export interface PayRouteCheck {
     checkedAt: string;
 }
 
+/** A way to pay a plain card payment: the card itself (Samsung Pay on Android) or a pay app. */
+export type PaymentMethodId = 'CARD' | PaymentPayId;
+
 export interface PaymentPreferences {
-    /** The method shown first when the pay does not matter. */
-    defaultMethod: 'CARD' | PaymentPayId;
+    /** Always `methodOrder[0]`, kept so app versions before the order still read a default. */
+    defaultMethod: PaymentMethodId;
+    /** Every method, most preferred first. Workspaces saved before 2026-12-02 lack it. */
+    methodOrder: PaymentMethodId[];
     openModes: Partial<Record<PaymentPayId, PaymentOpenMode>>;
     routeChecks: PayRouteCheck[];
 }

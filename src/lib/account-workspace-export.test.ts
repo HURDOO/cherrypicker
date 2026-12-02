@@ -217,7 +217,8 @@ describe('account workspace export', () => {
         workspace.workspacePreferences = {
             ...workspace.workspacePreferences,
             payment: {
-                defaultMethod: 'kakaopay',
+                defaultMethod: 'naverpay',
+                methodOrder: ['naverpay', 'CARD', 'kakaopay'],
                 openModes: { kakaopay: 'SAMSUNG_PAY', naverpay: 'CODE' },
                 routeChecks: [{
                     payId: 'kakaopay',
