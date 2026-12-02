@@ -118,6 +118,7 @@ describe('payment app actions', () => {
         expect(counted.map(action => action.appId)).toEqual(['tmembership']);
         expect(counted[0].links[0]).toMatchObject({ scheme: 'mponepass', path: 'native/barcode' });
         expect(counted[0].hint).toContain('먼저 보여');
+        expect(counted[0].barcode).toBeUndefined();
         expect(getPaymentAppActions(reward, 'PAY')).toEqual([]);
 
         const partner = getPaymentAppActions(combination({}), 'DISCOUNT', { membershipPartners: ['skt'] });
@@ -125,14 +126,19 @@ describe('payment app actions', () => {
         expect(getPaymentAppActions(combination({}), 'DISCOUNT')).toEqual([]);
     });
 
-    it('opens the KT membership app home and says to tap the barcode there', () => {
+    it('draws the KT barcode in the page and keeps the app home as a fallback', () => {
         const [counted] = getPaymentAppActions(
             combination({ steps: [step({ providerId: 'kt' })] }),
             'DISCOUNT',
         );
         expect(counted.appId).toBe('ktmembership');
         expect(counted.links[0]).toMatchObject({ scheme: 'ktmembership', path: 'olleh' });
-        expect(counted.hint).toContain('[바코드]를 눌러');
+        expect(counted.hint).toBe('결제 전에 멤버십 바코드를 먼저 보여 주세요.');
+        expect(counted.barcode).toEqual({
+            providerId: 'kt',
+            name: 'KT멤버십',
+            appHint: '앱이 열리면 홈의 [바코드]를 눌러 보여 주세요.',
+        });
         expect(buildPaymentAppHref('ktmembership', counted.links[0], 'android', 'https://x.test'))
             .toBe('intent://olleh#Intent;scheme=ktmembership;package=com.olleh.android.oc2;' +
                 'S.browser_fallback_url=https%3A%2F%2Fx.test%2Fapp-missing%3Fapp%3Dktmembership;end');
@@ -141,11 +147,12 @@ describe('payment app actions', () => {
         expect(partner.hint).toContain('KT멤버십 제휴 매장');
     });
 
-    it('opens U+one through its App Link and points to the 혜택 tab', () => {
+    it('draws the U+ barcode in the page with U+one as a fallback', () => {
         const [action] = getPaymentAppActions(combination({}), 'DISCOUNT', { membershipPartners: ['lguplus'] });
         expect(action.appId).toBe('uplusone');
         expect(action.hint).toContain('U+멤버십 제휴 매장');
-        expect(action.hint).toContain('[혜택] 탭');
+        expect(action.barcode).toMatchObject({ providerId: 'lguplus', name: 'U+멤버십' });
+        expect(action.barcode?.appHint).toContain('[혜택] 탭');
         expect(buildPaymentAppHref('uplusone', action.links[0], 'android', 'https://x.test'))
             .toBe('intent://go.lguplus.com#Intent;scheme=https;package=com.lguplus.mobile.cs;' +
                 'S.browser_fallback_url=https%3A%2F%2Fx.test%2Fapp-missing%3Fapp%3Duplusone;end');

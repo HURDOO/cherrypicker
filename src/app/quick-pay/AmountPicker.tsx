@@ -6,7 +6,6 @@ import { PaymentAppButtons } from '@/components/payment/PaymentAppButtons';
 import { calculateBestCombinations, type CombinationEngineInput } from '@/utils/combination';
 import { getFundingLabel } from '@/utils/combinationPresentation';
 import { getPayChoiceActions, getPaymentAppActions, membershipPartnerProviderIds } from '@/utils/paymentAppLinks';
-import { KtBarcode } from './KtBarcode';
 import { getOpenablePayIds } from '@/utils/paymentPreferences';
 import { findAmountBrackets, formatBracketBenefit, formatBracketRange, getCombinationActionKey, pickSteadyCombination } from './amountBrackets';
 import { usePaymentReturn, type PendingPayment } from './pendingPayment';
@@ -14,6 +13,10 @@ import { RecordPaymentSheet } from './RecordPaymentSheet';
 import type { BenefitCombination } from '@/types';
 
 const demoCards = ['shinhan_heyoung', 'kb_nori2_check_kbpay', 'kb_nori2_student', 'tossbank_check_offline'];
+// Each example membership at a middle tier that the provider actually has.
+const demoMemberships = { skt: 'GOLD', kt: 'GOLD', lguplus: 'VIP' } as const;
+type DemoCarrier = keyof typeof demoMemberships;
+const isDemoCarrier = (value: string): value is DemoCarrier => Object.hasOwn(demoMemberships, value);
 type Input = Omit<CombinationEngineInput, 'amount'>;
 
 function StepTitle({ number, title }: { number: number; title: string }) {
@@ -37,14 +40,14 @@ export function AmountPicker({ input, ownedCards, demo, month, onRecord }: {
 }) {
     const [selected, setSelected] = useState<number | null>(null);
     const [recordingFrom, setRecordingFrom] = useState<number | null>(null);
-    const [carrier, setCarrier] = useState<'skt' | 'kt'>('skt');
+    const [carrier, setCarrier] = useState<DemoCarrier>('skt');
     const context = useMemo((): Input => {
         if (!demo) return { ...input, cards: ownedCards };
         const cards = input.cards.filter(card => demoCards.includes(card.id));
         return {
             ...input, cards, history: [], promotionUsage: {},
             performances: cards.map(card => ({ cardId: card.id, performanceMonth: month, amount: 300_000 })),
-            profile: { ...input.profile, telecomMemberships: [{ providerId: carrier, tier: 'GOLD', mode: 'DISCOUNT' }],
+            profile: { ...input.profile, telecomMemberships: [{ providerId: carrier, tier: demoMemberships[carrier], mode: 'DISCOUNT' }],
                 enabledPayProviderIds: ['naverpay', 'kakaopay', 'kakaopay-gooddeal'], subscriptions: [], moneyEnabled: true, pointsEnabled: false },
         };
     }, [carrier, demo, input, month, ownedCards]);
@@ -78,8 +81,8 @@ export function AmountPicker({ input, ownedCards, demo, month, onRecord }: {
         <section className="px-3 pb-8">
             <h2 className="text-lg font-extrabold tracking-tight">{brackets.length === 1 ? '이렇게 결제하세요' : '결제 금액을 골라주세요'}</h2>
             <p className="mb-8 mt-1 font-system text-[11px] font-medium text-slate-600">{demo && <label>예시 지갑 · <select aria-label="예시 멤버십" value={carrier}
-                onChange={event => { setCarrier(event.target.value === 'kt' ? 'kt' : 'skt'); setSelected(null); }} className="font-bold underline">
-                <option value="skt">T멤버십</option><option value="kt">KT멤버십</option></select> · </label>}1천 원~10만 원 기준 예상 추천</p>
+                onChange={event => { setCarrier(isDemoCarrier(event.target.value) ? event.target.value : 'skt'); setSelected(null); }} className="font-bold underline">
+                <option value="skt">T멤버십</option><option value="kt">KT멤버십</option><option value="lguplus">U+멤버십</option></select> · </label>}1천 원~10만 원 기준 예상 추천</p>
             <div>
                 {brackets.map((range, index) => {
                     const open = brackets.length === 1 || selected === index;
@@ -143,7 +146,6 @@ export function AmountPicker({ input, ownedCards, demo, month, onRecord }: {
                                         ))}
                                         {membershipPartners.some(providerId => !discounts.some(step => step.providerId === providerId)) &&
                                             <p className="mt-1 text-xs text-slate-600">대상 상품에 한해 할인·적립</p>}
-                                        {hasKt && <KtBarcode demo={demo} />}
                                         {!context.isOnline && <PaymentAppButtons preview actions={getPaymentAppActions(result, 'DISCOUNT', { membershipPartners })} onOpen={onOpenApp(range.from)} />}
                                     </div>}
                                     <div><StepTitle number={showMembership ? 2 : 1} title="결제" />

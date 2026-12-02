@@ -47,6 +47,16 @@ export interface PaymentAppAction {
     links: PaymentAppLink[];
     /** The card or funding to pick in the app, which a link cannot choose. */
     hint?: string;
+    /** A membership whose fixed number the page draws itself, with the app link as a fallback. */
+    barcode?: MembershipBarcodeInfo;
+}
+
+export interface MembershipBarcodeInfo {
+    providerId: string;
+    /** What the membership is called, e.g. "KT멤버십". */
+    name: string;
+    /** How to reach the barcode after the app link opens the app home. */
+    appHint?: string;
 }
 
 export function isPaymentAppId(value: unknown): value is PaymentAppId {
@@ -60,6 +70,11 @@ interface MembershipApp {
     link: PaymentAppLink;
     /** When the link opens the app but not its barcode, how to get there. */
     openHint?: string;
+    /**
+     * The barcode is a fixed membership number, so the page can draw it from a number the user
+     * saved on this device instead of sending them through the app.
+     */
+    fixedNumber?: boolean;
 }
 
 /** Telecom memberships whose barcode screen a link was verified to open, by provider id. */
@@ -76,6 +91,8 @@ const MEMBERSHIP_APPS: Partial<Record<string, MembershipApp>> = {
         name: 'KT멤버십',
         link: { mode: 'CODE', label: '앱', scheme: 'ktmembership', path: 'olleh' },
         openHint: '앱이 열리면 홈의 [바코드]를 눌러 보여 주세요.',
+        // No link reaches the barcode screen (2026-12-02), but the number does not change.
+        fixedNumber: true,
     },
     // A verified App Link that opens the app home after its simple login (2026-12-02, 7.0.33).
     // The APK is encrypted, so no link to the 혜택 tab or barcode is known.
@@ -84,19 +101,26 @@ const MEMBERSHIP_APPS: Partial<Record<string, MembershipApp>> = {
         name: 'U+멤버십',
         link: { mode: 'CODE', label: '앱', scheme: 'https', path: 'go.lguplus.com' },
         openHint: 'U+one이 열리면 아래 [혜택] 탭에서 멤버십 바코드를 보여 주세요.',
+        fixedNumber: true,
     },
 };
 
-function membershipAction(app: MembershipApp, counted: boolean): PaymentAppAction {
+function membershipAction(providerId: string, app: MembershipApp, counted: boolean): PaymentAppAction {
+    const hint = counted
+        ? '결제 전에 멤버십 바코드를 먼저 보여 주세요.'
+        : `${app.name} 제휴 매장이에요. 대상 상품이면 할인·적립되니 결제 전에 바코드를 보여 주세요.`;
+    if (app.fixedNumber) {
+        return {
+            appId: app.appId,
+            links: [app.link],
+            hint,
+            barcode: { providerId, name: app.name, appHint: app.openHint },
+        };
+    }
     return {
         appId: app.appId,
         links: [app.link],
-        hint: [
-            counted
-                ? '결제 전에 멤버십 바코드를 먼저 보여 주세요.'
-                : `${app.name} 제휴 매장이에요. 대상 상품이면 할인·적립되니 결제 전에 바코드를 보여 주세요.`,
-            app.openHint,
-        ].filter(Boolean).join(' '),
+        hint: [hint, app.openHint].filter(Boolean).join(' '),
     };
 }
 
@@ -229,7 +253,7 @@ export function getPaymentAppActions(
             if (!app) return [];
             const counted = combination.steps.some(step => step.providerId === providerId);
             return counted || options.membershipPartners?.includes(providerId)
-                ? [membershipAction(app, counted)]
+                ? [membershipAction(providerId, app, counted)]
                 : [];
         });
     }

@@ -25,6 +25,7 @@ import {
     setPayRouteCheck,
     type PayRouteStatus,
 } from '@/utils/paymentPreferences';
+import { MembershipBarcode } from './MembershipBarcode';
 
 // If the page is still on screen this long after a tap, the app did not open.
 const APP_OPEN_TIMEOUT_MS = 1600;
@@ -156,6 +157,7 @@ function PaymentAppButton({
     const { preferences, setHidden } = usePaymentAppPreferences();
     const { notOpenedAppId, watch, clear } = useAppOpenWatcher();
     const openModeFor = useOpenMode();
+    const [showBarcode, setShowBarcode] = useState(false);
     const app = PAYMENT_APPS[action.appId];
 
     if (preferences.hiddenAppIds.includes(action.appId)) {
@@ -183,13 +185,53 @@ function PaymentAppButton({
         <img src={'/brand-logos/providers/' + style.logo + '.png'} alt="" className="size-7 shrink-0 rounded-lg object-contain" />
         <span>{label}</span>
     </>;
+    const href = buildPaymentAppHref(action.appId, link, platform, origin);
+    const missingNotice = notOpenedAppId && (
+        <AppMissingNotice
+            appId={notOpenedAppId}
+            platform={platform}
+            onHide={() => {
+                setHidden(notOpenedAppId, true);
+                clear();
+            }}
+        />
+    );
+    if (action.barcode) {
+        // The page draws the barcode, so it works without the app and on any device.
+        const appLink = platform === 'other' ? null : (
+            <a href={href} onClick={() => watch(action.appId)}
+                className="inline-flex min-h-11 items-center text-xs font-bold text-slate-700 underline underline-offset-2">
+                {app.name} 앱에서 열기
+            </a>
+        );
+        return (
+            <div className={clsx('space-y-2', showBarcode && 'col-span-full')} data-testid={`payment-app-${action.appId}`}>
+                <button
+                    type="button"
+                    aria-expanded={showBarcode}
+                    onClick={() => {
+                        if (!showBarcode) onOpen?.();
+                        setShowBarcode(!showBarcode);
+                    }}
+                    className={preview ? buttonClass : 'flex min-h-11 w-full items-center justify-center gap-1.5 rounded-2xl bg-gray-900 px-4 text-xs font-black text-white'}
+                >
+                    {preview ? contents : `${action.barcode.name} 바코드 ${showBarcode ? '접기' : '보기'}`}
+                </button>
+                {!preview && action.hint && (
+                    <p className="text-[10px] font-bold leading-relaxed opacity-70">{action.hint}</p>
+                )}
+                {showBarcode && <MembershipBarcode barcode={action.barcode} appLink={appLink} />}
+                {missingNotice}
+            </div>
+        );
+    }
     if (preview && platform === 'other') return (
         <button type="button" disabled title="휴대폰에서 열기" className={buttonClass}>{contents}</button>
     );
     return (
         <div className="space-y-2" data-testid={`payment-app-${action.appId}`}>
             <a
-                href={buildPaymentAppHref(action.appId, link, platform, origin)}
+                href={href}
                 onClick={() => {
                     watch(action.appId);
                     onOpen?.();
@@ -212,21 +254,12 @@ function PaymentAppButton({
                     에서 바꿀 수 있어요.
                 </p>
             )}
-            {notOpenedAppId && (
-                <AppMissingNotice
-                    appId={notOpenedAppId}
-                    platform={platform}
-                    onHide={() => {
-                        setHidden(notOpenedAppId, true);
-                        clear();
-                    }}
-                />
-            )}
+            {missingNotice}
         </div>
     );
 }
 
-/** Buttons that open the payment or membership app. Shown only on phones. */
+/** Buttons that open the payment or membership app, or draw a saved membership barcode. */
 export function PaymentAppButtons({ actions, preview = false, onOpen }: {
     actions: PaymentAppAction[];
     preview?: boolean;
@@ -235,11 +268,12 @@ export function PaymentAppButtons({ actions, preview = false, onOpen }: {
 }) {
     const platform = usePaymentAppPlatform();
     const origin = useOrigin();
-    if (actions.length === 0) return null;
-    if (platform === 'other' && !preview) return null;
+    // Without a phone only the barcodes the page draws itself are useful.
+    const shown = platform === 'other' && !preview ? actions.filter(action => action.barcode) : actions;
+    if (shown.length === 0) return null;
     return (
-        <div className={preview ? clsx('mt-4 grid gap-2', actions.length === 2 && 'grid-cols-2') : 'mt-3 space-y-3'}>
-            {actions.map(action => (
+        <div className={preview ? clsx('mt-4 grid gap-2', shown.length === 2 && 'grid-cols-2') : 'mt-3 space-y-3'}>
+            {shown.map(action => (
                 <PaymentAppButton key={action.appId} action={action} platform={platform} origin={origin} preview={preview} onOpen={onOpen} />
             ))}
         </div>
