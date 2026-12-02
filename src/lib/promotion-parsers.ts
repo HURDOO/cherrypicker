@@ -307,10 +307,12 @@ const parseTiersFromText = (text: string) => {
 
 const parseKoreanAmount = (value: string) => {
     const normalized = value.replaceAll(',', '').replaceAll(' ', '');
-    const unitMatches = [...normalized.matchAll(/(\d+(?:\.\d+)?)(만|천)/g)];
+    // "2천5백원"처럼 만·천·백을 섞어 쓴 금액도 더한다.
+    const unitMatches = [...normalized.matchAll(/(\d+(?:\.\d+)?)(만|천|백)/g)];
     if (unitMatches.length > 0 && normalized.endsWith('원')) {
+        const unitValue = { 만: 10_000, 천: 1_000, 백: 100 } as const;
         const amount = unitMatches.reduce((sum, match) =>
-            sum + Number(match[1]) * (match[2] === '만' ? 10_000 : 1_000), 0
+            sum + Number(match[1]) * unitValue[match[2] as keyof typeof unitValue], 0
         );
         return Number.isFinite(amount) ? Math.round(amount) : undefined;
     }
@@ -349,7 +351,7 @@ const parseAction = (text: string): ParsedAction | undefined => {
     }
 
     const flatMatches = [...text.matchAll(
-        /((?:[\d,]+(?:\.\d+)?\s*(?:만|천)\s*)+원|[\d,]+(?:\.\d+)?\s*원)\s*(?:즉시\s*)?(할인|적립|캐시백|혜택)/g
+        /((?:[\d,]+(?:\.\d+)?\s*(?:만|천|백)\s*)+원|[\d,]+(?:\.\d+)?\s*원)\s*(?:즉시\s*|금액\s*)?(할인|적립|캐시백|혜택)/g
     )];
     const amounts = unique(flatMatches
         .map(match => parseKoreanAmount(match[1]))
@@ -376,7 +378,7 @@ const parseMinSpend = (text: string) => {
 
 const parseMaxBenefit = (text: string) => {
     const match = text.match(
-        /최대\s*([\d,]+(?:\.\d+)?\s*(?:만|천)?\s*원)(?:\s*(?:할인|적립|캐시백|혜택|한도|까지))?/
+        /최대\s*((?:[\d,]+(?:\.\d+)?\s*(?:만|천|백)\s*)+원|[\d,]+(?:\.\d+)?\s*원)(?:\s*(?:할인|적립|캐시백|혜택|한도|까지))?/
     );
     return match ? parseKoreanAmount(match[1]) : undefined;
 };

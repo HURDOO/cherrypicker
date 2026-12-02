@@ -526,6 +526,42 @@ describe('promotion source parsers', () => {
         expect(coupon.offer.action.maxBenefit).toBe(3_000);
     });
 
+    it('reads U+ amounts that mix 천 and 백, so the 우수 tier is not dropped', () => {
+        // 2026-12-02 공식 응답 문구 그대로다.
+        const offers = parseLguplusBenefits([{
+            urcMbspJncoNo: 901,
+            urcMbspJncoNm: 'DBR동아비즈니스리뷰',
+            jncoBnftThumCntn: 'VVIP/VIP : 월 구독 상품 5천원 할인<BR/>우수 : 월 구독 상품 2천5백원 금액 할인',
+            jncoBnftDetlCntn: '월 1회',
+            jncoTadvGrdDetlDscr: 'VVIP/VIP/우수',
+        }, {
+            urcMbspJncoNo: 902,
+            urcMbspJncoNm: '트래블버킷(국내선)',
+            jncoBnftThumCntn: 'VVIP/VIP : 1천원 할인<BR/>우수 : 5백원 할인',
+            jncoBnftDetlCntn: '',
+            jncoTadvGrdDetlDscr: 'VVIP/VIP/우수',
+        }, {
+            urcMbspJncoNo: 903,
+            urcMbspJncoNm: '요기요',
+            jncoBnftThumCntn: '5% 할인 쿠폰(최대 1천5백원 할인)',
+            jncoBnftDetlCntn: '',
+            jncoTadvGrdDetlDscr: 'VVIP/VIP',
+        }], 'https://example.com/uplus');
+
+        expect(offers.map(item => [
+            item.offer.condition.telecomTiers,
+            item.offer.action.type,
+            item.offer.action.value,
+            item.offer.action.maxBenefit,
+        ])).toEqual([
+            [['VVIP', 'VIP'], 'FLAT', 5_000, undefined],
+            [['우수'], 'FLAT', 2_500, undefined],
+            [['VVIP', 'VIP'], 'FLAT', 1_000, undefined],
+            [['우수'], 'FLAT', 500, undefined],
+            [['VVIP', 'VIP'], 'PERCENT', 5, 1_500],
+        ]);
+    });
+
     it('parses deterministic U+ API rows and keeps maximum values informational', () => {
         const offers = parseLguplusBenefits([{
             urcMbspJncoNo: 265,
