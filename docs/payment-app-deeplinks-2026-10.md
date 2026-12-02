@@ -211,3 +211,24 @@ intent://goOnePassMenu#Intent;scheme=mponepass;package=com.tms;S.browser_fallbac
 ## 6. 그 밖의 참고
 - 화면 결과는 한 기기·한 계정 기준임. 기본 결제수단, 마지막 사용 카드, 멤버십·구독 등록 여부에 따라 달라질 수 있음
 - 시험한 모든 주소에서 인증 요구는 없었음. 단, 실제 결제 승인 단계(지문·PIN)는 진행하지 않음
+
+## 7. KT멤버십·U+one (2026-12-02, TASK-28·29)
+
+- 방법: 사용자 Windows 노트북 adb로 폰(`--user 0`)의 `dumpsys package` intent filter와 APK 문자열만 읽고, 사용자가 실행마다 승인한 주소를 `am start -W -a VIEW -c BROWSABLE`로 열었다. 화면 내용은 읽지 않았고, 도착 화면은 사용자가 보기 중에서 골랐다.
+- 두 APK 모두 바코드 화면 주소를 찾지 못했다. U+one은 AppSealing으로 앱 코드가 암호화돼 있고, KT멤버십은 Allatori 난독화로 페이지 키 값이 보이지 않는다. 공개 문서·보도자료에도 없다.
+
+| 앱 | 패키지·버전 | 등록된 BROWSABLE 주소 |
+|---|---|---|
+| KT멤버십 | `com.olleh.android.oc2` 26.10.01 | `.OllehScheme`: `ktmembership`·`ollehmembership` 등 / host `olleh`·`kakaolink`·`photobook_order`·`photobook_page_move` |
+| U+one | `com.lguplus.mobile.cs` 7.0.33 | `ForwardActivity`: `upapp` / host `smsurl`·`cert`·`upluslogin`. `MainActivity`: `https://go.lguplus.com`·`lguplus.onelink.me`(App Link 검증됨) |
+
+| 주소 | 시작 | 도착(사용자 확인) |
+|---|---|---|
+| `ktmembership://olleh`, `ollehmembership://olleh` | COLD | KT멤버십 홈. 홈에 한 번 누르는 [바코드] 버튼이 있다 |
+| `upapp://smsurl`, `upapp://cert`(앞 탭 재사용이라 불확실) | COLD | 간편로그인(Chrome Custom Tab) → 사용자가 비밀번호 입력 → 홈 |
+| `https://go.lguplus.com` | COLD | 간편로그인 → 홈. 하단 메뉴에 [혜택] 탭 |
+| `https://go.lguplus.com/benefit` | COLD | 간편로그인 → 홈 (혜택 탭 아님) |
+| `https://go.lguplus.com/?deep_link_value=%2Fbenefit` | WARM | 간편로그인 없이 홈 그대로. 콜드 시작에서는 다를 수 있음 |
+
+- 채택: KT `ktmembership://olleh`(홈의 [바코드] 안내), U+ `https://go.lguplus.com`(App Link, 아래 [혜택] 탭 안내). U+one은 앱 프로세스가 새로 뜰 때마다 간편로그인을 요구하고, 이미 떠 있으면 생략한다.
+- 확인하지 못한 것: 폰 Chrome에서 실제 버튼을 눌렀을 때의 동작, iOS(scheme·App Store ID `451095024`·`945578864`), 혜택 탭 직행 주소.
