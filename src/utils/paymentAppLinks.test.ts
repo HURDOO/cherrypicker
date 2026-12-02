@@ -132,13 +132,25 @@ describe('payment app actions', () => {
         );
         expect(counted.appId).toBe('ktmembership');
         expect(counted.links[0]).toMatchObject({ scheme: 'ktmembership', path: 'olleh' });
-        expect(counted.hint).toContain('바코드를 눌러');
+        expect(counted.hint).toContain('[바코드]를 눌러');
         expect(buildPaymentAppHref('ktmembership', counted.links[0], 'android', 'https://x.test'))
             .toBe('intent://olleh#Intent;scheme=ktmembership;package=com.olleh.android.oc2;' +
                 'S.browser_fallback_url=https%3A%2F%2Fx.test%2Fapp-missing%3Fapp%3Dktmembership;end');
 
         const [partner] = getPaymentAppActions(combination({}), 'DISCOUNT', { membershipPartners: ['kt'] });
         expect(partner.hint).toContain('KT멤버십 제휴 매장');
+    });
+
+    it('opens U+one through its App Link and points to the 혜택 tab', () => {
+        const [action] = getPaymentAppActions(combination({}), 'DISCOUNT', { membershipPartners: ['lguplus'] });
+        expect(action.appId).toBe('uplusone');
+        expect(action.hint).toContain('U+멤버십 제휴 매장');
+        expect(action.hint).toContain('[혜택] 탭');
+        expect(buildPaymentAppHref('uplusone', action.links[0], 'android', 'https://x.test'))
+            .toBe('intent://go.lguplus.com#Intent;scheme=https;package=com.lguplus.mobile.cs;' +
+                'S.browser_fallback_url=https%3A%2F%2Fx.test%2Fapp-missing%3Fapp%3Duplusone;end');
+        expect(buildPaymentAppHref('uplusone', action.links[0], 'ios', 'https://x.test'))
+            .toBe('https://go.lguplus.com');
     });
 
     it('treats a brand as an SKT partner only for SKT members and offers valid today', () => {

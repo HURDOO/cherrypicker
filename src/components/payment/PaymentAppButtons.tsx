@@ -137,6 +137,7 @@ const QUICK_APP_STYLES = {
     naverpay: { logo: 'naverpay', color: 'bg-[#00de5a]/25 text-[#073c27]' },
     tmembership: { logo: 'skt', color: 'bg-[#3617ce]/25 text-[#552619]' },
     ktmembership: { logo: 'kt', color: 'bg-[#e8212a]/15 text-[#5c0a0e]' },
+    uplusone: { logo: 'lguplus', color: 'bg-[#e6007e]/15 text-[#5c0033]' },
 } as const;
 
 function PaymentAppButton({
@@ -174,6 +175,7 @@ function PaymentAppButton({
     const style = QUICK_APP_STYLES[action.appId];
     const label = action.appId === 'tmembership' ? 'T멤버십 바코드'
         : action.appId === 'ktmembership' ? 'KT멤버십 바코드'
+        : action.appId === 'uplusone' ? 'U+멤버십 바코드'
         : link.label === '굿딜' ? '카카오페이 굿딜' : action.title ?? app.name;
     const buttonClass = 'flex min-h-14 w-full items-center justify-center gap-3 rounded-xl px-1.5 text-[12px] font-extrabold ' + style.color;
     const contents = preview && <>

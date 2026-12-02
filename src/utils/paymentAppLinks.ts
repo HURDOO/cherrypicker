@@ -11,7 +11,7 @@ import type {
 // None of them is officially documented, so an app update can change them.
 // See docs/payment-app-deeplinks-2026-10.md.
 
-export type PaymentAppId = 'kakaotalk' | 'kakaopay' | 'naverpay' | 'tmembership' | 'ktmembership';
+export type PaymentAppId = 'kakaotalk' | 'kakaopay' | 'naverpay' | 'tmembership' | 'ktmembership' | 'uplusone';
 export type PaymentAppMode = PaymentOpenMode;
 export type PaymentAppPlatform = 'android' | 'ios' | 'other';
 
@@ -27,6 +27,7 @@ export const PAYMENT_APPS: Record<PaymentAppId, PaymentApp> = {
     naverpay: { name: '네이버페이', androidPackage: 'com.naverfin.payapp', appStoreId: '1554807824' },
     tmembership: { name: 'T멤버십', androidPackage: 'com.tms', appStoreId: '464205249' },
     ktmembership: { name: 'KT멤버십', androidPackage: 'com.olleh.android.oc2', appStoreId: '451095024' },
+    uplusone: { name: 'U+one', androidPackage: 'com.lguplus.mobile.cs', appStoreId: '945578864' },
 };
 
 export interface PaymentAppLink {
@@ -68,12 +69,21 @@ const MEMBERSHIP_APPS: Partial<Record<string, MembershipApp>> = {
         name: 'T멤버십',
         link: { mode: 'CODE', label: '바코드', scheme: 'mponepass', path: 'native/barcode' },
     },
-    // Opens the app home (2026-12-02, 26.10.01). The barcode screen's page key is obfuscated.
+    // Opens the app home, which has a one-tap 바코드 button (2026-12-02, 26.10.01).
+    // The barcode screen's own page key is obfuscated in the APK.
     kt: {
         appId: 'ktmembership',
         name: 'KT멤버십',
         link: { mode: 'CODE', label: '앱', scheme: 'ktmembership', path: 'olleh' },
-        openHint: '앱이 열리면 멤버십 바코드를 눌러 보여 주세요.',
+        openHint: '앱이 열리면 홈의 [바코드]를 눌러 보여 주세요.',
+    },
+    // A verified App Link that opens the app home after its simple login (2026-12-02, 7.0.33).
+    // The APK is encrypted, so no link to the 혜택 tab or barcode is known.
+    lguplus: {
+        appId: 'uplusone',
+        name: 'U+멤버십',
+        link: { mode: 'CODE', label: '앱', scheme: 'https', path: 'go.lguplus.com' },
+        openHint: 'U+one이 열리면 아래 [혜택] 탭에서 멤버십 바코드를 보여 주세요.',
     },
 };
 
