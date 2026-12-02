@@ -1241,6 +1241,23 @@ const findRateAfter = (text: string, pattern: RegExp) => {
     return parsed?.action.type === 'PERCENT' ? parsed.action.value : undefined;
 };
 
+const KT_TIERS = ['VVIP', 'VIP', 'GOLD', 'SILVER', 'WHITE', '일반'];
+const KT_TIER_GROUP = /((?:VVIP|VIP|GOLD|SILVER|WHITE|일반)(?:\s*\/?\s*(?:VVIP|VIP|GOLD|SILVER|WHITE|일반))*)\s*1,?000\s*원당\s*\d+\s*원/giu;
+
+/**
+ * KT tier groups as Paris Baguette prints them, e.g. "VVIP / VIP" then "1,000원당 100원 할인".
+ * The grouping changes over time (GOLD moved to the lower rate by 2026-12-02), so the groups
+ * are read from the page, and only a page whose groups cover every KT tier exactly once counts.
+ */
+function parisKtTierConfigs(text: string) {
+    const configs = [...text.matchAll(KT_TIER_GROUP)].map(match => ({
+        tiers: match[1].split(/[\s/]+/u).filter(Boolean).map(tier => tier.toUpperCase()),
+        pattern: new RegExp(match[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+    }));
+    const covered = configs.flatMap(config => config.tiers);
+    return covered.length === KT_TIERS.length && KT_TIERS.every(tier => covered.includes(tier)) ? configs : [];
+}
+
 export function parseParisMembershipHtml(
     html: string,
     providerId: 'skt' | 'kt',
@@ -1248,16 +1265,7 @@ export function parseParisMembershipHtml(
 ): ParsedPromotion[] {
     const text = htmlToText(html);
     const configs = providerId === 'kt'
-        ? [
-            {
-                tiers: ['VVIP', 'VIP', 'GOLD'],
-                pattern: /VVIP\s*\/\s*VIP\s*\/\s*GOLD[\s\S]{0,80}?1,?000\s*원당\s*\d+\s*원/iu,
-            },
-            {
-                tiers: ['SILVER', 'WHITE', '일반'],
-                pattern: /SILVER\s*\/\s*WHITE\s*일반[\s\S]{0,80}?1,?000\s*원당\s*\d+\s*원/iu,
-            },
-        ]
+        ? parisKtTierConfigs(text)
         : [
             {
                 tiers: ['VIP', 'GOLD'],

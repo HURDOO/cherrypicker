@@ -485,6 +485,31 @@ describe('promotion source parsers', () => {
         expect(offers[1].offer.condition.telecomTiers).toEqual(['SILVER', 'WHITE', '일반']);
     });
 
+    it('follows the Paris Baguette KT tier groups when they move', () => {
+        // The page as of 2026-12-02: GOLD moved down to the 5% group.
+        const html = `
+            <h1>KT 멤버십</h1>
+            <h2>VVIP / VIP</h2><h3>1,000원당 100원 할인</h3>
+            <h2>GOLD / SILVER / WHITE / 일반</h2><h3>1,000원당 50원 할인</h3>
+            <p>포인트 차감 사용</p><p>1일1회 제한, 이용금액 최대 20만원 내에서 혜택 제공됩니다.</p>
+        `;
+        const offers = parseParisMembershipHtml(html, 'kt', 'https://example.com/paris-kt');
+
+        expect(offers.map(item => [item.offer.condition.telecomTiers, item.offer.action.value])).toEqual([
+            [['VVIP', 'VIP'], 10],
+            [['GOLD', 'SILVER', 'WHITE', '일반'], 5],
+        ]);
+        expect(offers[1].offer.action.maxBenefit).toBe(10_000);
+    });
+
+    it('reads nothing from a Paris Baguette KT page that leaves a tier out', () => {
+        const html = `
+            <h2>VVIP / VIP</h2><h3>1,000원당 100원 할인</h3>
+            <h2>SILVER / WHITE / 일반</h2><h3>1,000원당 50원 할인</h3>
+        `;
+        expect(parseParisMembershipHtml(html, 'kt', 'https://example.com/paris-kt')).toEqual([]);
+    });
+
     it('parses all telecom providers from the Tous Les Jours page', () => {
         const html = `
             <span class="card_name">T 멤버십</span>
