@@ -170,7 +170,8 @@ function payAction(combination: BenefitCombination): PaymentAppAction | undefine
     const card = combination.cardName;
     // GoodDeal pays on its own page, not the KakaoPay payment screen: picking the brand on the
     // GoodDeal home shows a brand barcode that the kiosk or POS scans like a voucher.
-    // A direct brand link would be better, but its address and brand ids are not known yet.
+    // No direct brand link: a guessed `/brand/<id>` payweb link logged the user out of KakaoPay
+    // on 2026-12-02. See docs/kakaopay-gooddeal-observation.md.
     if (combination.payProviderId === 'kakaopay-gooddeal') {
         return goodDealAction();
     }
