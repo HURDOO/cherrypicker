@@ -123,10 +123,22 @@ describe('payment app actions', () => {
         const partner = getPaymentAppActions(combination({}), 'DISCOUNT', { membershipPartners: ['skt'] });
         expect(partner[0].hint).toContain('대상 상품이면');
         expect(getPaymentAppActions(combination({}), 'DISCOUNT')).toEqual([]);
-        expect(getPaymentAppActions(
+    });
+
+    it('opens the KT membership app home and says to tap the barcode there', () => {
+        const [counted] = getPaymentAppActions(
             combination({ steps: [step({ providerId: 'kt' })] }),
             'DISCOUNT',
-        )).toEqual([]);
+        );
+        expect(counted.appId).toBe('ktmembership');
+        expect(counted.links[0]).toMatchObject({ scheme: 'ktmembership', path: 'olleh' });
+        expect(counted.hint).toContain('바코드를 눌러');
+        expect(buildPaymentAppHref('ktmembership', counted.links[0], 'android', 'https://x.test'))
+            .toBe('intent://olleh#Intent;scheme=ktmembership;package=com.olleh.android.oc2;' +
+                'S.browser_fallback_url=https%3A%2F%2Fx.test%2Fapp-missing%3Fapp%3Dktmembership;end');
+
+        const [partner] = getPaymentAppActions(combination({}), 'DISCOUNT', { membershipPartners: ['kt'] });
+        expect(partner.hint).toContain('KT멤버십 제휴 매장');
     });
 
     it('treats a brand as an SKT partner only for SKT members and offers valid today', () => {

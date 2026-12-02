@@ -11,7 +11,7 @@ import type {
 // None of them is officially documented, so an app update can change them.
 // See docs/payment-app-deeplinks-2026-10.md.
 
-export type PaymentAppId = 'kakaotalk' | 'kakaopay' | 'naverpay' | 'tmembership';
+export type PaymentAppId = 'kakaotalk' | 'kakaopay' | 'naverpay' | 'tmembership' | 'ktmembership';
 export type PaymentAppMode = PaymentOpenMode;
 export type PaymentAppPlatform = 'android' | 'ios' | 'other';
 
@@ -26,6 +26,7 @@ export const PAYMENT_APPS: Record<PaymentAppId, PaymentApp> = {
     kakaopay: { name: '카카오페이', androidPackage: 'com.kakaopay.app', appStoreId: '1464496236' },
     naverpay: { name: '네이버페이', androidPackage: 'com.naverfin.payapp', appStoreId: '1554807824' },
     tmembership: { name: 'T멤버십', androidPackage: 'com.tms', appStoreId: '464205249' },
+    ktmembership: { name: 'KT멤버십', androidPackage: 'com.olleh.android.oc2', appStoreId: '451095024' },
 };
 
 export interface PaymentAppLink {
@@ -56,6 +57,8 @@ interface MembershipApp {
     /** What the membership is called in hints, e.g. "T멤버십". */
     name: string;
     link: PaymentAppLink;
+    /** When the link opens the app but not its barcode, how to get there. */
+    openHint?: string;
 }
 
 /** Telecom memberships whose barcode screen a link was verified to open, by provider id. */
@@ -65,15 +68,25 @@ const MEMBERSHIP_APPS: Partial<Record<string, MembershipApp>> = {
         name: 'T멤버십',
         link: { mode: 'CODE', label: '바코드', scheme: 'mponepass', path: 'native/barcode' },
     },
+    // Opens the app home (2026-12-02, 26.10.01). The barcode screen's page key is obfuscated.
+    kt: {
+        appId: 'ktmembership',
+        name: 'KT멤버십',
+        link: { mode: 'CODE', label: '앱', scheme: 'ktmembership', path: 'olleh' },
+        openHint: '앱이 열리면 멤버십 바코드를 눌러 보여 주세요.',
+    },
 };
 
 function membershipAction(app: MembershipApp, counted: boolean): PaymentAppAction {
     return {
         appId: app.appId,
         links: [app.link],
-        hint: counted
-            ? '결제 전에 멤버십 바코드를 먼저 보여 주세요.'
-            : `${app.name} 제휴 매장이에요. 대상 상품이면 할인·적립되니 결제 전에 바코드를 보여 주세요.`,
+        hint: [
+            counted
+                ? '결제 전에 멤버십 바코드를 먼저 보여 주세요.'
+                : `${app.name} 제휴 매장이에요. 대상 상품이면 할인·적립되니 결제 전에 바코드를 보여 주세요.`,
+            app.openHint,
+        ].filter(Boolean).join(' '),
     };
 }
 
