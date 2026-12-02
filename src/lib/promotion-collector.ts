@@ -86,6 +86,11 @@ import {
     validateSktMembershipListPages,
 } from './skt-membership-source';
 import {
+    LGUPLUS_PAGING_HEADER,
+    lguplusListIncompleteReason,
+    parseLguplusPagingHeader,
+} from './lguplus-membership-source';
+import {
     createSktPromotionAiParser,
     type SktPromotionAiCachedResult,
     type SktPromotionAiParser,
@@ -272,6 +277,7 @@ export async function fetchHtml(url: string) {
 
 async function fetchJson<T>(url: string): Promise<{
     value: T;
+    headers: Headers;
     document: CollectedPromotionSourceDocument;
 }> {
     const response = await fetchResponse(url, 'application/json');
@@ -284,6 +290,7 @@ async function fetchJson<T>(url: string): Promise<{
     const value = JSON.parse(rawContent) as T;
     return {
         value,
+        headers: response.headers,
         document: {
             sourceUrl: url,
             mediaType: contentType,
@@ -314,10 +321,16 @@ async function collectLguplusSource() {
     const vipKok = await fetchJson<Parameters<typeof parseLguplusVipKokBenefits>[0]>(
         `${LGUPLUS_API_URL}?${params}`
     );
-    // 응답에 전체 건수가 없어, 요청한 행 수보다 적게 돌아와야 마지막 쪽까지 받은 것으로 본다.
-    const truncated = [collected.value, vipKok.value].some(value => (
-        !Array.isArray(value) || value.length >= LGUPLUS_ROW_SIZE
-    ));
+    // 공식 전체 건수(`server-paging` 헤더)와 받은 고유 제휴사 수가 모두 맞아야 완전 수집이다.
+    const incompleteReason = [
+        { label: 'U+ 제휴 혜택 목록', response: collected },
+        { label: 'U+ VIP콕 목록', response: vipKok },
+    ].map(({ label, response }) => lguplusListIncompleteReason(
+        label,
+        response.value,
+        parseLguplusPagingHeader(response.headers.get(LGUPLUS_PAGING_HEADER)),
+        LGUPLUS_ROW_SIZE,
+    )).find(Boolean);
     return {
         promotions: [
             ...parseLguplusBenefits(collected.value, LGUPLUS_PAGE_URL),
@@ -325,12 +338,13 @@ async function collectLguplusSource() {
         ],
         products: [],
         documents: [collected.document, vipKok.document],
-        ...(truncated && {
-            completeness: {
-                complete: false,
-                message: `U+ 제휴·VIP콕 혜택 목록이 요청 크기(${LGUPLUS_ROW_SIZE}건)에 닿아 전체를 받았는지 확인할 수 없습니다.`,
+        completeness: incompleteReason
+            ? { complete: false, message: incompleteReason }
+            : {
+                complete: true,
+                message: `U+ 제휴 혜택 ${(collected.value as unknown[]).length}건과 ` +
+                    `VIP콕 ${(vipKok.value as unknown[]).length}건을 공식 전체 건수대로 수집했습니다.`,
             },
-        }),
     };
 }
 
