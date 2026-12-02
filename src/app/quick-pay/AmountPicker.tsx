@@ -5,7 +5,7 @@ import { ChevronRight } from 'lucide-react';
 import { PaymentAppButtons } from '@/components/payment/PaymentAppButtons';
 import { calculateBestCombinations, type CombinationEngineInput } from '@/utils/combination';
 import { getFundingLabel } from '@/utils/combinationPresentation';
-import { getPayChoiceActions, getPaymentAppActions, isTMembershipPartner } from '@/utils/paymentAppLinks';
+import { getPayChoiceActions, getPaymentAppActions, membershipPartnerProviderIds } from '@/utils/paymentAppLinks';
 import { KtBarcode } from './KtBarcode';
 import { getOpenablePayIds } from '@/utils/paymentPreferences';
 import { findAmountBrackets, formatBracketBenefit, formatBracketRange, getCombinationActionKey, pickSteadyCombination } from './amountBrackets';
@@ -71,8 +71,9 @@ export function AmountPicker({ input, ownedCards, demo, month, onRecord }: {
         setRecordingFrom(null);
     };
     const onOpenApp = (from: number) => (canRecord ? () => markOpened(from) : undefined);
-    const partner = !context.isOnline && isTMembershipPartner(context.promotions,
+    const membershipPartners = context.isOnline ? [] : membershipPartnerProviderIds(context.promotions,
         context.target.kind === 'BRAND' ? context.target.brand.id : undefined, context.profile.telecomMemberships);
+    const partner = membershipPartners.length > 0;
     return (
         <section className="px-3 pb-8">
             <h2 className="text-lg font-extrabold tracking-tight">{brackets.length === 1 ? '이렇게 결제하세요' : '결제 금액을 골라주세요'}</h2>
@@ -140,10 +141,10 @@ export function AmountPicker({ input, ownedCards, demo, month, onRecord }: {
                                         {discounts.filter(step => step.providerId !== 'skt').map(step => (
                                             <p key={step.id} className="mt-1 text-sm font-semibold">{step.providerName}</p>
                                         ))}
-                                        {partner && !discounts.some(step => step.providerId === 'skt') &&
+                                        {membershipPartners.some(providerId => !discounts.some(step => step.providerId === providerId)) &&
                                             <p className="mt-1 text-xs text-slate-600">대상 상품에 한해 할인·적립</p>}
                                         {hasKt && <KtBarcode demo={demo} />}
-                                        {!context.isOnline && <PaymentAppButtons preview actions={getPaymentAppActions(result, 'DISCOUNT', { tMembershipPartner: partner })} onOpen={onOpenApp(range.from)} />}
+                                        {!context.isOnline && <PaymentAppButtons preview actions={getPaymentAppActions(result, 'DISCOUNT', { membershipPartners })} onOpen={onOpenApp(range.from)} />}
                                     </div>}
                                     <div><StepTitle number={showMembership ? 2 : 1} title="결제" />
                                         <p className="mt-2 text-lg font-extrabold">{[result.payProviderName, getFundingLabel(result)].filter(Boolean).join(' · ')}</p>

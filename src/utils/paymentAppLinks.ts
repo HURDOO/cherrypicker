@@ -51,15 +51,29 @@ export function isPaymentAppId(value: unknown): value is PaymentAppId {
     return typeof value === 'string' && Object.hasOwn(PAYMENT_APPS, value);
 }
 
-const SKT_PROVIDER_ID = 'skt';
+interface MembershipApp {
+    appId: PaymentAppId;
+    /** What the membership is called in hints, e.g. "T멤버십". */
+    name: string;
+    link: PaymentAppLink;
+}
 
-function tMembershipAction(counted: boolean): PaymentAppAction {
-    return {
+/** Telecom memberships whose barcode screen a link was verified to open, by provider id. */
+const MEMBERSHIP_APPS: Partial<Record<string, MembershipApp>> = {
+    skt: {
         appId: 'tmembership',
-        links: [{ mode: 'CODE', label: '바코드', scheme: 'mponepass', path: 'native/barcode' }],
+        name: 'T멤버십',
+        link: { mode: 'CODE', label: '바코드', scheme: 'mponepass', path: 'native/barcode' },
+    },
+};
+
+function membershipAction(app: MembershipApp, counted: boolean): PaymentAppAction {
+    return {
+        appId: app.appId,
+        links: [app.link],
         hint: counted
             ? '결제 전에 멤버십 바코드를 먼저 보여 주세요.'
-            : 'T멤버십 제휴 매장이에요. 대상 상품이면 할인·적립되니 결제 전에 바코드를 보여 주세요.',
+            : `${app.name} 제휴 매장이에요. 대상 상품이면 할인·적립되니 결제 전에 바코드를 보여 주세요.`,
     };
 }
 
@@ -70,22 +84,26 @@ const localDate = (now: Date) => [
 ].join('-');
 
 /**
- * Whether an SKT member should show the barcode at this brand. Most SKT offers only cover some
- * items, so they rarely become a counted step, but the barcode is still worth showing.
+ * Memberships the user holds that are partners of this brand today and have a barcode link.
+ * Most telecom offers only cover some items, so they rarely become a counted step,
+ * but the barcode is still worth showing.
  */
-export function isTMembershipPartner(
+export function membershipPartnerProviderIds(
     offers: Pick<PromotionOffer, 'providerId' | 'brandIds' | 'startsAt' | 'endsAt'>[],
     brandId: string | undefined,
     memberships: Pick<TelecomMembership, 'providerId'>[],
     now = new Date(),
-): boolean {
-    if (!brandId || !memberships.some(item => item.providerId === SKT_PROVIDER_ID)) return false;
+): string[] {
+    if (!brandId) return [];
     const today = localDate(now);
-    return offers.some(offer => (
-        offer.providerId === SKT_PROVIDER_ID &&
-        offer.brandIds.includes(brandId) &&
-        (!offer.startsAt || offer.startsAt.slice(0, 10) <= today) &&
-        (!offer.endsAt || offer.endsAt.slice(0, 10) >= today)
+    return memberships.map(item => item.providerId).filter(providerId => (
+        MEMBERSHIP_APPS[providerId] !== undefined &&
+        offers.some(offer => (
+            offer.providerId === providerId &&
+            offer.brandIds.includes(brandId) &&
+            (!offer.startsAt || offer.startsAt.slice(0, 10) <= today) &&
+            (!offer.endsAt || offer.endsAt.slice(0, 10) >= today)
+        ))
     ));
 }
 
@@ -181,11 +199,16 @@ function payAction(combination: BenefitCombination): PaymentAppAction | undefine
 export function getPaymentAppActions(
     combination: BenefitCombination,
     layer: BenefitLayer,
-    options: { tMembershipPartner?: boolean } = {},
+    options: { membershipPartners?: readonly string[] } = {},
 ): PaymentAppAction[] {
     if (layer === 'DISCOUNT') {
-        const counted = combination.steps.some(step => step.providerId === SKT_PROVIDER_ID);
-        return counted || options.tMembershipPartner ? [tMembershipAction(counted)] : [];
+        return Object.entries(MEMBERSHIP_APPS).flatMap(([providerId, app]) => {
+            if (!app) return [];
+            const counted = combination.steps.some(step => step.providerId === providerId);
+            return counted || options.membershipPartners?.includes(providerId)
+                ? [membershipAction(app, counted)]
+                : [];
+        });
     }
     if (layer === 'PAY') {
         const pay = payAction(combination);

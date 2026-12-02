@@ -24,7 +24,7 @@ import {
 } from '@/utils/brandDiscovery';
 import { calculateBestCombinations } from '@/utils/combination';
 import { getCombinationMethodSummary, getFundingLabel } from '@/utils/combinationPresentation';
-import { getPaymentAppActions, isTMembershipPartner } from '@/utils/paymentAppLinks';
+import { getPaymentAppActions, membershipPartnerProviderIds } from '@/utils/paymentAppLinks';
 import { buildPromotionUsage } from '@/utils/promotionUsage';
 import {
     BRACKET_PROBE_AMOUNTS,
@@ -93,7 +93,7 @@ function BracketCard({
     selected,
     exactCombination,
     exactAmount,
-    tMembershipPartner,
+    membershipPartners,
     onSelect,
 }: {
     bracket: Bracket;
@@ -101,7 +101,7 @@ function BracketCard({
     selected: boolean;
     exactCombination?: BenefitCombination;
     exactAmount: number;
-    tMembershipPartner: boolean;
+    membershipPartners: string[];
     onSelect: () => void;
 }) {
     const noBenefit = isNoBenefitKey(bracket.key);
@@ -116,7 +116,7 @@ function BracketCard({
     const showsExact = selected && exactCombination && exactAmount > 0;
     const appActions = combination && !noBenefit
         ? [
-            ...getPaymentAppActions(combination, 'DISCOUNT', { tMembershipPartner }),
+            ...getPaymentAppActions(combination, 'DISCOUNT', { membershipPartners }),
             ...getPaymentAppActions(combination, 'PAY'),
         ]
         : [];
@@ -376,7 +376,7 @@ export function AnswerFirstDesign({ onSelectBrand }: Pick<BrandDesignProps, 'onS
         ? defaultBracketIndex
         : selectedBracketIndex ?? defaultBracketIndex;
     const hasAnyBenefit = brackets.some(bracket => !isNoBenefitKey(bracket.key));
-    const tMembershipPartner = useMemo(() => isTMembershipPartner(
+    const membershipPartners = useMemo(() => membershipPartnerProviderIds(
         catalog?.promotions ?? [],
         selectedBrand?.id,
         benefitProfile.telecomMemberships,
@@ -433,7 +433,7 @@ export function AnswerFirstDesign({ onSelectBrand }: Pick<BrandDesignProps, 'onS
                                     selected={index === activeBracketIndex}
                                     exactCombination={index === activeBracketIndex ? exactCombination : undefined}
                                     exactAmount={exactAmount}
-                                    tMembershipPartner={tMembershipPartner}
+                                    membershipPartners={membershipPartners}
                                     onSelect={() => {
                                         setExactAmount(0);
                                         setSelectedBracketIndex(index);

@@ -7,7 +7,7 @@ import {
     detectPaymentAppPlatform,
     getPayChoiceActions,
     getPaymentAppActions,
-    isTMembershipPartner,
+    membershipPartnerProviderIds,
     parsePaymentAppPreferences,
 } from './paymentAppLinks';
 
@@ -120,7 +120,7 @@ describe('payment app actions', () => {
         expect(counted[0].hint).toContain('먼저 보여');
         expect(getPaymentAppActions(reward, 'PAY')).toEqual([]);
 
-        const partner = getPaymentAppActions(combination({}), 'DISCOUNT', { tMembershipPartner: true });
+        const partner = getPaymentAppActions(combination({}), 'DISCOUNT', { membershipPartners: ['skt'] });
         expect(partner[0].hint).toContain('대상 상품이면');
         expect(getPaymentAppActions(combination({}), 'DISCOUNT')).toEqual([]);
         expect(getPaymentAppActions(
@@ -137,11 +137,11 @@ describe('payment app actions', () => {
             { providerId: 'kt', brandIds: ['emart24'] },
         ];
         const skt = [{ providerId: 'skt' }];
-        expect(isTMembershipPartner(offers, 'cu', skt, now)).toBe(true);
-        expect(isTMembershipPartner(offers, 'gs25', skt, now)).toBe(false);
-        expect(isTMembershipPartner(offers, 'emart24', skt, now)).toBe(false);
-        expect(isTMembershipPartner(offers, 'cu', [{ providerId: 'kt' }], now)).toBe(false);
-        expect(isTMembershipPartner(offers, undefined, skt, now)).toBe(false);
+        expect(membershipPartnerProviderIds(offers, 'cu', skt, now)).toEqual(['skt']);
+        expect(membershipPartnerProviderIds(offers, 'gs25', skt, now)).toEqual([]);
+        expect(membershipPartnerProviderIds(offers, 'emart24', skt, now)).toEqual([]);
+        expect(membershipPartnerProviderIds(offers, 'cu', [{ providerId: 'kt' }], now)).toEqual([]);
+        expect(membershipPartnerProviderIds(offers, undefined, skt, now)).toEqual([]);
     });
 });
 

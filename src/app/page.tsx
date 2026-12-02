@@ -65,7 +65,7 @@ import { calculateBestCombinations } from '@/utils/combination';
 import {
     getPayChoiceActions,
     getPaymentAppActions,
-    isTMembershipPartner,
+    membershipPartnerProviderIds,
     type PaymentAppAction,
 } from '@/utils/paymentAppLinks';
 import { PaymentAppButtons, PaymentMethodPicker } from '@/components/payment/PaymentAppButtons';
@@ -624,7 +624,7 @@ function HomePageContent() {
         recommendationCards,
         rules,
     ]);
-    const tMembershipPartner = useMemo(() => isTMembershipPartner(
+    const membershipPartners = useMemo(() => membershipPartnerProviderIds(
         catalog?.promotions ?? [],
         currentPaymentTarget?.kind === 'BRAND' ? currentPaymentTarget.brand.id : undefined,
         benefitProfile.telecomMemberships,
@@ -1865,7 +1865,7 @@ function HomePageContent() {
                                                         appActions={getPaymentAppActions(
                                                             selectedCombination,
                                                             layer,
-                                                            { tMembershipPartner },
+                                                            { membershipPartners },
                                                         )}
                                                         payChoices={layer === 'PAY' ? payChoices : undefined}
                                                         fallback={
