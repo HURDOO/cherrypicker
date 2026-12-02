@@ -41,6 +41,8 @@ export type ParsedPromotion = {
     autoPublish: boolean;
     warnings: string[];
     semanticScopeLocked?: boolean;
+    /** See `limitsMayLapse` in `createPromotionCandidateAudit`. */
+    limitsMayLapse?: boolean;
     semanticAnalysis?: PromotionSemanticAnalysis;
     discoveredBrand?: CollectedBrand;
     fieldEvidence?: Record<string, string[]>;

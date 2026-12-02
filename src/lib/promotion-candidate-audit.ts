@@ -15,6 +15,8 @@ export interface PromotionAuditDocument {
 
 const HIGH_RISK_PATH = /^(providerId|usageGroupId|layer|brandIds|categoryIds|channels|startsAt|endsAt|certainty|action(?:\.|$)|condition\.(?:amountBasis|applicabilityScope|calculationMode|headlineEligible|eligibleItemSummary|minSpend|telecomTiers|telecomModes|daysOfWeek|requiredInputs|requiredSubscriptionProducts|requiresCoupon|requiresEnrollment|firstPaymentOnly|confirmationRequired|itemSpecific)|compatibility(?:\.|$)|limitConfig(?:\.|$))/;
 
+const LAPSING_LIMIT_PATH = /^(endsAt|limitConfig(?:\.|$))/;
+
 const COVERAGE_PATHS = [
     'layer',
     'usageGroupId',
@@ -165,6 +167,8 @@ export function createPromotionCandidateAudit(options: {
     fieldEvidence?: Record<string, string[]>;
     expectedFields?: Array<{ path: string; evidence: string }>;
     requiredEvidenceSourceUrl?: string;
+    /** The source may drop limits it observed before (an app event ends), so removing them is not held. */
+    limitsMayLapse?: boolean;
 }): PromotionCandidateAudit {
     const changes: PromotionCandidateFieldChange[] = diffStructuredValues(
         options.baseline ?? {},
@@ -209,7 +213,8 @@ export function createPromotionCandidateAudit(options: {
     );
     const blockingErrors = [...new Set([
         ...changes.flatMap(change => (
-            change.kind === 'REMOVED' && change.risk === 'HIGH'
+            change.kind === 'REMOVED' && change.risk === 'HIGH' &&
+            !(options.limitsMayLapse && LAPSING_LIMIT_PATH.test(change.path))
                 ? [`게시 후보에서 기존 고위험 계산 필드가 제거됩니다: ${change.path}`]
                 : []
         )),

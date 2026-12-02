@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    withCarriedGoodDealTerms,
     checkGoodDealGate,
     goodDealPromotions,
     goodDealSourceDocument,
@@ -62,6 +63,35 @@ describe('parseGoodDealUpload', () => {
         ]);
         expect(() => parseGoodDealUpload({ ...upload, items: [{ brand: '점검 중', rate: 5 }] }))
             .toThrow('할인 항목 형식');
+    });
+
+    it('keeps the detail-screen limits of a v3 observation as numbers only', () => {
+        const v3 = {
+            ...upload,
+            parserVersion: 3,
+            items: [
+                { brand: '파리바게뜨', rate: 20, terms: { maxDiscount: 5_000, dailyCount: 1, endsOn: '2026-12-31' } },
+                { brand: '투썸플레이스', rate: 20, terms: {} },
+                { brand: '노랑통닭', rate: 3 },
+            ],
+        };
+        expect(parseGoodDealUpload(v3).items).toEqual([
+            { brand: '파리바게뜨', rate: 20, terms: { maxDiscount: 5_000, dailyCount: 1, endsOn: '2026-12-31' } },
+            { brand: '투썸플레이스', rate: 20 },
+            { brand: '노랑통닭', rate: 3 },
+        ]);
+        const withTerms = (terms: unknown, parserVersion = 3) => () => parseGoodDealUpload({
+            ...upload,
+            parserVersion,
+            items: [{ brand: '파리바게뜨', rate: 20, terms }],
+        });
+        expect(withTerms({ maxDiscount: 5_000 }, 2)).toThrow('파서 v3');
+        expect(withTerms({ note: '매일 1회 최대 5천원 할인' })).toThrow('상세 한도');
+        expect(withTerms({ maxDiscount: '5천원' })).toThrow('상세 한도');
+        expect(withTerms({ maxDiscount: 600_000 })).toThrow('상세 한도');
+        expect(withTerms({ dailyCount: 0 })).toThrow('상세 한도');
+        expect(withTerms({ endsOn: '2026-02-30' })).toThrow('상세 한도');
+        expect(withTerms('최대 5천원')).toThrow('상세 한도');
     });
 
     it('rejects failed observations, personal markers and structure lines with text', () => {
@@ -166,6 +196,38 @@ describe('goodDealPromotions', () => {
         expect(unknown.offer.brandIds).toEqual([unknown.discoveredBrand!.id]);
     });
 
+    // 2026-12-02: 파리바게뜨 20% was published as up to 100,000원 with no daily limit.
+    it('uses the detail-screen limits when the observer read them', () => {
+        const [paris, twosome] = goodDealPromotions(observation([], {
+            parserVersion: 3,
+            items: [
+                { brand: '파리바게뜨', rate: 20, terms: { maxDiscount: 5_000, dailyCount: 1, endsOn: '2026-12-31' } },
+                { brand: '투썸플레이스', rate: 20 },
+            ],
+        }));
+        expect(paris).toMatchObject({
+            evidence: '파리바게뜨 20% 할인 · 매일 1회 · 최대 5,000원 · 2026-12-31까지',
+            offer: {
+                title: '파리바게뜨 20% 할인',
+                action: { type: 'PERCENT', value: 20, maxBenefit: 5_000 },
+                limitConfig: { dailyCount: 1 },
+                endsAt: '2026-12-31T14:59:59.000Z',
+                condition: { requiredNote: expect.stringContaining('매일 1회 · 최대 5,000원 · 2026-12-31까지') },
+            },
+        });
+        expect(twosome.offer).toMatchObject({ action: { maxBenefit: 100_000 }, limitConfig: {} });
+        expect(twosome.offer.endsAt).toBeUndefined();
+        expect(twosome.offer.condition.requiredNote).toContain('1회 50만원');
+    });
+
+    it('never raises the cap above one 500,000원 use', () => {
+        const [offer] = goodDealPromotions(observation([], {
+            parserVersion: 3,
+            items: [{ brand: '파리바게뜨', rate: 5, terms: { maxDiscount: 100_000 } }],
+        }));
+        expect(offer.offer.action.maxBenefit).toBe(25_000);
+    });
+
     it('publishes nothing for a brand under maintenance and records it as such', () => {
         const paused = observation([], {
             items: [{ brand: '롯데리아', rate: 5, paused: true }, { brand: '투썸플레이스', rate: 20 }],
@@ -186,5 +248,40 @@ describe('goodDealPromotions', () => {
         });
         expect(goodDealSourceDocument(observation(['투썸플레이스']), []).contentHash)
             .toBe(document.contentHash);
+    });
+});
+
+describe('withCarriedGoodDealTerms', () => {
+    const terms = { maxDiscount: 5_000, dailyCount: 1, endsOn: '2026-12-31' };
+    const read = new Date('2026-12-02T00:00:00.000Z');
+    const history = [{
+        observedAt: read,
+        rawContent: JSON.stringify({ items: [{ brand: '세븐일레븐', rate: 20, terms }, { brand: '투썸플레이스', rate: 5 }] }),
+    }];
+    const next = (observedAt: string, rate = 20) => observation([], {
+        observedAt: new Date(observedAt),
+        parserVersion: 3,
+        items: [{ brand: '세븐일레븐', rate }, { brand: '투썸플레이스', rate: 5 }],
+    });
+
+    it('keeps the last limits while the rate is the same', () => {
+        const [seven, twosome] = withCarriedGoodDealTerms(next('2026-12-03T00:00:00.000Z'), history).items;
+        expect(seven.carried).toEqual({ terms, observedAt: read.toISOString() });
+        expect(twosome.carried).toBeUndefined();
+        expect(goodDealPromotions(observation([], { items: [seven] }))[0]).toMatchObject({
+            evidence: '세븐일레븐 20% 할인 · 매일 1회 · 최대 5,000원 · 2026-12-31까지 (12월 2일 상세)',
+            offer: { action: { maxBenefit: 5_000 }, limitConfig: { dailyCount: 1 } },
+        });
+    });
+
+    it('drops them after a rate change, seven days or the last day of the offer', () => {
+        const carried = (value: GoodDealObservation, past = history) => withCarriedGoodDealTerms(value, past).items[0].carried;
+        expect(carried(next('2026-12-03T00:00:00.000Z', 15))).toBeUndefined();
+        expect(carried(next('2026-12-09T01:00:00.000Z'))).toBeUndefined();
+        expect(carried(next('2026-12-09T00:00:00.000Z'))).toBeDefined();
+        const ending = [{ ...history[0], rawContent: history[0].rawContent.replace('2026-12-31', '2026-12-02') }];
+        expect(carried(next('2026-12-02T14:00:00.000Z'), ending)).toBeDefined();
+        expect(carried(next('2026-12-02T15:00:00.000Z'), ending)).toBeUndefined();
+        expect(carried(next('2026-12-03T00:00:00.000Z'), [])).toBeUndefined();
     });
 });

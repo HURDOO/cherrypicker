@@ -19,6 +19,7 @@ import {
     goodDealPromotions,
     goodDealSourceDocument,
     goodDealSourceKey,
+    withCarriedGoodDealTerms,
     GOODDEAL_HOME_URL,
     GOODDEAL_PROVIDER_ID,
     GOODDEAL_SOURCE_ID,
@@ -1316,6 +1317,7 @@ function persistParsedPromotion(
         fieldEvidence: parsed.fieldEvidence,
         expectedFields: parsed.expectedFields,
         requiredEvidenceSourceUrl: parsed.requiredEvidenceSourceUrl,
+        limitsMayLapse: parsed.limitsMayLapse,
     });
     const canAutoPublish = canAutomaticallyPublishPromotionCandidate({
         parserApproved: parsed.autoPublish,
@@ -1789,7 +1791,7 @@ const GOODDEAL_HISTORY_LIMIT = 60;
  * cannot be bought; it is published again when the brand comes back.
  */
 export function ingestGoodDealObservation(
-    observation: GoodDealObservation,
+    uploaded: GoodDealObservation,
     options: { now?: Date } = {},
 ): GoodDealIngestResult {
     const now = options.now ? new Date(options.now) : new Date();
@@ -1805,7 +1807,7 @@ export function ingestGoodDealObservation(
         .limit(GOODDEAL_HISTORY_LIMIT)
         .all();
     const empty = {
-        itemCount: observation.items.length,
+        itemCount: uploaded.items.length,
         discovered: 0,
         published: 0,
         unchanged: 0,
@@ -1814,6 +1816,14 @@ export function ingestGoodDealObservation(
         expired: 0,
         paused: 0,
     };
+    // Limits read on an earlier day stay while the rate is the same (see `withCarriedGoodDealTerms`).
+    const passedHistory = history.flatMap(document => {
+        const meta = document.responseMetadata.appObservation;
+        return meta?.gate.passed === true
+            ? [{ rawContent: document.rawContent, observedAt: new Date(meta.observedAt) }]
+            : [];
+    });
+    const observation = withCarriedGoodDealTerms(uploaded, passedHistory);
     const unchecked = goodDealSourceDocument(observation, []);
     if (history.some(document => document.contentHash === unchecked.contentHash)) {
         return { status: 'duplicate', reasons: [], ...empty };

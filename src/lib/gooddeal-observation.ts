@@ -17,8 +17,10 @@ export const GOODDEAL_SOURCE_ID = 'kakaopay-gooddeal';
 export const GOODDEAL_PROVIDER_ID = 'kakaopay-gooddeal';
 export const GOODDEAL_HOME_URL = 'https://good-deal-web.kakaopay.com/home/all';
 
-// Observer parser versions whose list rule was checked on the device. v1 mixed in the carousel.
-const KNOWN_PARSER_VERSIONS = new Set([2]);
+// Observer parser versions whose list rule was checked on the device. v1 mixed in the carousel;
+// v3 adds the limits read on the brand detail screen.
+const KNOWN_PARSER_VERSIONS = new Set([2, 3]);
+const TERMS_PARSER_VERSION = 3;
 const MAX_OBSERVATION_AGE_MS = 24 * 60 * 60 * 1_000;
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1_000;
 const FIRST_ITEM_COUNT = { min: 50, max: 300 };
@@ -36,11 +38,25 @@ const STRUCTURE_LINE = /^[\x20-\x7e]*$/;
 // observer reads it as part of the name.
 const PAUSED_PREFIX = /^점검\s*중\s*/;
 
+/** Limits the observer read on the brand detail screen, as numbers only. */
+export interface GoodDealTerms {
+    /** Largest discount per payment, in won. */
+    maxDiscount?: number;
+    /** Payments a day that get the discount. */
+    dailyCount?: number;
+    /** Last day of the offer in KST, `yyyy-MM-dd`. */
+    endsOn?: string;
+}
+
 export interface GoodDealItem {
     brand: string;
     rate: number;
     /** Under maintenance on the GoodDeal home, so the voucher cannot be bought today. */
     paused?: true;
+    /** Present only for brands whose detail screen was read (rate 10% or more). */
+    terms?: GoodDealTerms;
+    /** Limits read on an earlier day and kept because the rate has not changed. Set by the server. */
+    carried?: { terms: GoodDealTerms; observedAt: string };
 }
 
 export interface GoodDealObservation {
@@ -64,6 +80,41 @@ const isRecord = (value: unknown): value is Record<string, unknown> => (
 );
 
 const badRequest = (message: string) => new HttpError(400, message);
+
+const TERMS_KEYS = new Set(['maxDiscount', 'dailyCount', 'endsOn']);
+const MAX_DAILY_COUNT = 10;
+const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+const isIsoDay = (value: string) => {
+    const match = ISO_DAY.exec(value);
+    if (!match) return false;
+    const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+    return date.toISOString().slice(0, 10) === value;
+};
+
+/** Numbers only: a free-text field here could carry detail-screen text the phone should have dropped. */
+function parseTerms(value: unknown): GoodDealTerms | undefined {
+    const invalid = () => badRequest('상세 한도 형식이 올바르지 않습니다.');
+    if (!isRecord(value) || Object.keys(value).some(key => !TERMS_KEYS.has(key))) throw invalid();
+    const terms: GoodDealTerms = {};
+    if (value.maxDiscount !== undefined) {
+        const amount = value.maxDiscount;
+        if (!Number.isSafeInteger(amount) || (amount as number) < 1 || (amount as number) > GOODDEAL_MAX_USE_AMOUNT) {
+            throw invalid();
+        }
+        terms.maxDiscount = amount as number;
+    }
+    if (value.dailyCount !== undefined) {
+        const count = value.dailyCount;
+        if (!Number.isSafeInteger(count) || (count as number) < 1 || (count as number) > MAX_DAILY_COUNT) throw invalid();
+        terms.dailyCount = count as number;
+    }
+    if (value.endsOn !== undefined) {
+        if (typeof value.endsOn !== 'string' || !isIsoDay(value.endsOn)) throw invalid();
+        terms.endsOn = value.endsOn;
+    }
+    return Object.keys(terms).length > 0 ? terms : undefined;
+}
 
 /** Validates an upload from the observer app. Only successful observations are accepted. */
 export function parseGoodDealUpload(body: Record<string, unknown>): GoodDealObservation {
@@ -91,9 +142,16 @@ export function parseGoodDealUpload(body: Record<string, unknown>): GoodDealObse
         if (PERSONAL_MARKERS.some(marker => brand.includes(marker))) {
             throw badRequest('개인 표시가 있는 항목은 받을 수 없습니다.');
         }
-        return brand === trimmed
-            ? { brand, rate: item.rate }
-            : { brand, rate: item.rate, paused: true as const };
+        if (item.terms !== undefined && body.parserVersion !== TERMS_PARSER_VERSION) {
+            throw badRequest(`상세 한도는 파서 v${TERMS_PARSER_VERSION}만 보낼 수 있습니다.`);
+        }
+        const terms = item.terms === undefined ? undefined : parseTerms(item.terms);
+        return {
+            brand,
+            rate: item.rate,
+            ...(brand !== trimmed && { paused: true as const }),
+            ...(terms && { terms }),
+        };
     });
     const structure = body.structure ?? [];
     if (
@@ -169,10 +227,43 @@ export function checkGoodDealGate(observation: GoodDealObservation, input: GoodD
 export const GOODDEAL_MAX_USE_AMOUNT = 500_000;
 const GOODDEAL_NOTE = '굿딜 상품권은 보통 1회 50만원까지 쓸 수 있고, 행사 상품은 하루 한도가 더 작을 수 있어요. 굿딜 화면에서 한도를 확인하세요.';
 
+const won = (amount: number) => `${amount.toLocaleString('ko-KR')}원`;
+
+/** "매일 1회 · 최대 5,000원 · 2026-12-31까지" */
+const termsText = (terms: GoodDealTerms) => [
+    terms.dailyCount !== undefined && `매일 ${terms.dailyCount}회`,
+    terms.maxDiscount !== undefined && `최대 ${won(terms.maxDiscount)}`,
+    terms.endsOn !== undefined && `${terms.endsOn}까지`,
+].filter(Boolean).join(' · ');
+
 const evidenceText = (item: GoodDealItem) => `${item.brand} ${item.rate}% 할인`;
-const evidenceLine = (item: GoodDealItem) => (
-    item.paused ? `${item.brand} 점검 중` : evidenceText(item)
+const evidenceLine = (item: GoodDealItem) => {
+    if (item.paused) return `${item.brand} 점검 중`;
+    if (item.terms) return `${evidenceText(item)} · ${termsText(item.terms)}`;
+    if (item.carried) {
+        return `${evidenceText(item)} · ${termsText(item.carried.terms)} (${kstDate(item.carried.observedAt)} 상세)`;
+    }
+    return evidenceText(item);
+};
+
+const kstDate = (iso: string) => {
+    const kst = new Date(new Date(iso).getTime() + 9 * 60 * 60 * 1_000);
+    return `${kst.getUTCMonth() + 1}월 ${kst.getUTCDate()}일`;
+};
+
+/** The limits an offer uses, with where they came from. */
+const itemTerms = (item: GoodDealItem) => item.terms
+    ? { terms: item.terms, label: '굿딜 상세 화면 기준' }
+    : item.carried
+        ? { terms: item.carried.terms, label: `${kstDate(item.carried.observedAt)} 굿딜 상세 화면 기준` }
+        : undefined;
+
+const termsNote = (source: NonNullable<ReturnType<typeof itemTerms>>) => (
+    `${source.label} ${termsText(source.terms)} 할인이에요. 상품권 조건은 바뀔 수 있으니 굿딜 화면에서 확인하세요.`
 );
+
+// The offer ends at the end of its last day in Korea.
+const endOfKstDay = (day: string) => new Date(`${day}T23:59:59+09:00`).toISOString();
 
 /** The stored evidence: the upload as received, with one `브랜드 N% 할인` line per item. */
 export function goodDealSourceDocument(
@@ -229,26 +320,33 @@ export const goodDealSourceKey = (brand: string) => `gooddeal:${normalizeOfficia
 
 /**
  * One offer per brand, counted in the amount by default. Limits and periods are only on the
- * brand detail screen, which the observer does not open. Most vouchers allow up to 500,000원 per
- * use, so the discount is capped there; event items can carry a smaller daily cap, which the
- * step shows as a note instead of asking the user to confirm it first.
+ * brand detail screen, which the observer opens for brands at 10% or more (parser v3). With
+ * those limits the offer uses them; without, it is capped at one 500,000원 use, the usual voucher
+ * limit, and the step notes that event items can carry a smaller daily cap.
  */
 export function goodDealPromotions(observation: GoodDealObservation): ParsedPromotion[] {
     return observation.items.filter(item => !item.paused).map(item => {
         const resolved = resolveOfficialBrand(item.brand)!;
         const sourceKey = goodDealSourceKey(item.brand);
+        const source = itemTerms(item);
+        const terms = source?.terms;
+        const defaultCap = Math.floor(GOODDEAL_MAX_USE_AMOUNT * item.rate / 100);
         return {
             sourceKey,
-            evidence: evidenceText(item),
+            evidence: evidenceLine(item),
             autoPublish: true,
             warnings: [],
             semanticScopeLocked: true,
+            // Limits go when the rate changes or the last detail read is too old.
+            limitsMayLapse: true,
             ...(resolved.discoveredBrand && { discoveredBrand: resolved.discoveredBrand }),
             offer: {
                 providerId: GOODDEAL_PROVIDER_ID,
                 layer: 'PAY',
                 title: evidenceText(item),
-                description: '카카오페이 굿딜 홈에서 관측한 할인율입니다. 상품권의 한도와 기간은 브랜드 상세 화면에만 있어 확인하지 않았습니다.',
+                description: terms
+                    ? '카카오페이 굿딜 홈의 할인율과 브랜드 상세 화면의 한도를 관측했습니다.'
+                    : '카카오페이 굿딜 홈에서 관측한 할인율입니다. 상품권의 한도와 기간은 브랜드 상세 화면에만 있어 확인하지 않았습니다.',
                 brandIds: [resolved.id],
                 categoryIds: [],
                 // GoodDeal vouchers are barcodes shown at the counter.
@@ -256,22 +354,74 @@ export function goodDealPromotions(observation: GoodDealObservation): ParsedProm
                 action: {
                     type: 'PERCENT',
                     value: item.rate,
-                    maxBenefit: Math.floor(GOODDEAL_MAX_USE_AMOUNT * item.rate / 100),
+                    maxBenefit: terms?.maxDiscount !== undefined ? Math.min(terms.maxDiscount, defaultCap) : defaultCap,
                 },
                 condition: {
                     amountBasis: 'REMAINING_AMOUNT',
                     applicabilityScope: 'STORE_WIDE',
                     calculationMode: 'CALCULABLE',
-                    requiredNote: GOODDEAL_NOTE,
+                    requiredNote: source ? termsNote(source) : GOODDEAL_NOTE,
                 },
                 compatibility: {
                     requiredPayProviderIds: [GOODDEAL_PROVIDER_ID],
                     exclusiveGroup: sourceKey,
                 },
-                limitConfig: {},
+                limitConfig: terms?.dailyCount !== undefined ? { dailyCount: terms.dailyCount } : {},
+                ...(terms?.endsOn !== undefined && { endsAt: endOfKstDay(terms.endsOn) }),
                 certainty: 'CONFIRMED',
                 sourceUrl: GOODDEAL_HOME_URL,
             },
         };
     });
+}
+
+// How long limits read on the detail screen are kept while later reads miss them.
+const MAX_CARRIED_TERMS_AGE_MS = 7 * 24 * 60 * 60 * 1_000;
+
+type StoredItem = { brand: string; rate: number; terms?: GoodDealTerms; carried?: GoodDealItem['carried'] };
+
+const storedItems = (rawContent: string): StoredItem[] => {
+    try {
+        const value: unknown = JSON.parse(rawContent);
+        if (!isRecord(value) || !Array.isArray(value.items)) return [];
+        return value.items.filter((item): item is StoredItem => (
+            isRecord(item) && typeof item.brand === 'string' && typeof item.rate === 'number'
+        ));
+    } catch {
+        return [];
+    }
+};
+
+/**
+ * Keeps the limits of the last passed observation for brands this upload could not open, as long
+ * as the rate is the same, the limits were read within 7 days and the offer has not ended. A changed
+ * rate means a different event, so its limits are dropped.
+ *
+ * @param history Passed observations, newest first.
+ */
+export function withCarriedGoodDealTerms(
+    observation: GoodDealObservation,
+    history: Array<{ rawContent: string; observedAt: Date }>,
+): GoodDealObservation {
+    const last = history[0];
+    if (!last) return observation;
+    const previous = new Map(storedItems(last.rawContent)
+        .map(item => [normalizeOfficialBrandName(item.brand), item]));
+    const today = new Date(observation.observedAt.getTime() + 9 * 60 * 60 * 1_000).toISOString().slice(0, 10);
+    let changed = false;
+    const items = observation.items.map(item => {
+        if (item.terms || item.paused) return item;
+        const before = previous.get(normalizeOfficialBrandName(item.brand));
+        if (!before || before.rate !== item.rate) return item;
+        const carried = before.terms
+            ? { terms: before.terms, observedAt: last.observedAt.toISOString() }
+            : before.carried;
+        if (!carried) return item;
+        const age = observation.observedAt.getTime() - new Date(carried.observedAt).getTime();
+        if (age > MAX_CARRIED_TERMS_AGE_MS) return item;
+        if (carried.terms.endsOn !== undefined && carried.terms.endsOn < today) return item;
+        changed = true;
+        return { ...item, carried };
+    });
+    return changed ? { ...observation, items } : observation;
 }
