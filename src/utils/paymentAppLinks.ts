@@ -11,14 +11,22 @@ import type {
 // None of them is officially documented, so an app update can change them.
 // See docs/payment-app-deeplinks-2026-10.md.
 
-export type PaymentAppId = 'kakaotalk' | 'kakaopay' | 'naverpay' | 'tmembership' | 'ktmembership' | 'uplusone';
+export type PaymentAppId =
+    | 'kakaotalk'
+    | 'kakaopay'
+    | 'naverpay'
+    | 'tmembership'
+    | 'ktmembership'
+    | 'uplusone'
+    | 'samsungwallet';
 export type PaymentAppMode = PaymentOpenMode;
 export type PaymentAppPlatform = 'android' | 'ios' | 'other';
 
 interface PaymentApp {
     name: string;
     androidPackage: string;
-    appStoreId: string;
+    /** Missing for Android-only apps. */
+    appStoreId?: string;
 }
 
 export const PAYMENT_APPS: Record<PaymentAppId, PaymentApp> = {
@@ -28,6 +36,7 @@ export const PAYMENT_APPS: Record<PaymentAppId, PaymentApp> = {
     tmembership: { name: 'T멤버십', androidPackage: 'com.tms', appStoreId: '464205249' },
     ktmembership: { name: 'KT멤버십', androidPackage: 'com.olleh.android.oc2', appStoreId: '451095024' },
     uplusone: { name: 'U+one', androidPackage: 'com.lguplus.mobile.cs', appStoreId: '945578864' },
+    samsungwallet: { name: '삼성월렛', androidPackage: 'com.samsung.android.spay' },
 };
 
 export interface PaymentAppLink {
@@ -313,6 +322,29 @@ export function getPayChoiceActions(
     return actions;
 }
 
+// Samsung Wallet 6.1.16's card payment screen (`.pay.SimplePayActivity`), checked on the
+// owner's phone on 2026-12-02. See docs/payment-app-deeplinks-2026-10.md section 8.
+const SAMSUNG_PAY_CARD_LINK: PaymentAppLink = {
+    mode: 'SAMSUNG_PAY',
+    label: '삼성페이',
+    scheme: 'samsungpay',
+    path: 'simplepay',
+};
+
+/**
+ * What '카드로 내기' opens: Samsung Pay on Android, where Samsung Wallet is the usual way to pay
+ * a card by phone. A link cannot pick the card, so the user swipes to it.
+ * Other platforms have no verified link and keep the plain card button.
+ */
+export function cardPayAction(platform: PaymentAppPlatform, cardName?: string): PaymentAppAction | undefined {
+    if (platform !== 'android') return undefined;
+    return {
+        appId: 'samsungwallet',
+        links: [SAMSUNG_PAY_CARD_LINK],
+        hint: `삼성페이에서 ${cardName ?? '추천 카드'}로 넘겨서 결제하세요.`,
+    };
+}
+
 /** The one link a button opens: the saved mode when the app has it, otherwise its first link. */
 export function pickLink(links: PaymentAppLink[], mode?: PaymentAppMode): PaymentAppLink {
     return links.find(link => link.mode === mode) ?? links[0];
@@ -320,7 +352,7 @@ export function pickLink(links: PaymentAppLink[], mode?: PaymentAppMode): Paymen
 
 export function appStoreUrl(appId: PaymentAppId, platform: PaymentAppPlatform): string {
     const app = PAYMENT_APPS[appId];
-    return platform === 'ios'
+    return platform === 'ios' && app.appStoreId
         ? `https://apps.apple.com/kr/app/id${app.appStoreId}`
         : `https://play.google.com/store/apps/details?id=${app.androidPackage}`;
 }

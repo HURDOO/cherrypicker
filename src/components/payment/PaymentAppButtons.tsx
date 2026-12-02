@@ -10,6 +10,7 @@ import type { PaymentOpenMode, PaymentPayId, PaymentPreferences } from '@/types'
 import {
     appStoreUrl,
     buildPaymentAppHref,
+    cardPayAction,
     detectPaymentAppPlatform,
     PAYMENT_APPS,
     pickLink,
@@ -132,14 +133,16 @@ function useOpenMode() {
     ), [payment, preferences.preferredModes]);
 }
 
-const QUICK_APP_STYLES = {
+const QUICK_APP_STYLES: Record<PaymentAppId, { logo?: string; color: string }> = {
     kakaotalk: { logo: 'kakaopay', color: 'bg-[#ffeb00]/25 text-[#302700]' },
     kakaopay: { logo: 'kakaopay', color: 'bg-[#ffeb00]/25 text-[#302700]' },
     naverpay: { logo: 'naverpay', color: 'bg-[#00de5a]/25 text-[#073c27]' },
     tmembership: { logo: 'skt', color: 'bg-[#3617ce]/25 text-[#552619]' },
     ktmembership: { logo: 'kt', color: 'bg-[#e8212a]/15 text-[#5c0a0e]' },
     uplusone: { logo: 'lguplus', color: 'bg-[#e6007e]/15 text-[#5c0033]' },
-} as const;
+    // Opened only from the 카드로 내기 button, which draws its own card icon.
+    samsungwallet: { color: 'bg-gray-100 text-gray-900' },
+};
 
 function PaymentAppButton({
     action,
@@ -181,8 +184,10 @@ function PaymentAppButton({
         : link.label === '굿딜' ? '카카오페이 굿딜' : action.title ?? app.name;
     const buttonClass = 'flex min-h-14 w-full items-center justify-center gap-3 rounded-xl px-1.5 text-[12px] font-extrabold ' + style.color;
     const contents = preview && <>
-        {/* eslint-disable-next-line @next/next/no-img-element -- local provider logo */}
-        <img src={'/brand-logos/providers/' + style.logo + '.png'} alt="" className="size-7 shrink-0 rounded-lg object-contain" />
+        {style.logo && (
+            // eslint-disable-next-line @next/next/no-img-element -- local provider logo
+            <img src={'/brand-logos/providers/' + style.logo + '.png'} alt="" className="size-7 shrink-0 rounded-lg object-contain" />
+        )}
         <span>{label}</span>
     </>;
     const href = buildPaymentAppHref(action.appId, link, platform, origin);
@@ -384,6 +389,10 @@ export function PaymentMethodPicker({
     const payIds = (Object.keys(actions) as PaymentPayId[])
         .filter(payId => !preferences.hiddenAppIds.includes(actions[payId]!.appId));
     if (platform === 'other' || payIds.length === 0) return null;
+    const walletAction = cardPayAction(platform, cardName);
+    const cardAction = walletAction && !preferences.hiddenAppIds.includes(walletAction.appId)
+        ? walletAction
+        : undefined;
 
     const methods = orderPayMethods(payIds, defaultMethod);
     const statusOf = (payId: PaymentPayId, mode: PaymentOpenMode) => (
@@ -414,6 +423,32 @@ export function PaymentMethodPicker({
                             기본
                         </span>
                     );
+                    if (method === 'CARD' && cardAction) {
+                        const link = cardAction.links[0];
+                        return (
+                            <a
+                                key="CARD"
+                                href={buildPaymentAppHref(cardAction.appId, link, platform, origin)}
+                                onClick={() => {
+                                    setOpenedPayId(null);
+                                    watch(cardAction.appId);
+                                }}
+                                aria-label={`카드로 내기, ${link.label}로 열기`}
+                                className={clsx(
+                                    'relative flex flex-col items-center justify-center gap-1.5 rounded-3xl bg-white py-3 shadow-[0_3px_0_rgba(17,24,39,0.12)] transition-transform active:translate-y-0.5 active:shadow-none',
+                                    isDefault ? 'border-2 border-gray-900' : 'border border-gray-200',
+                                )}
+                                data-testid="pay-method-CARD"
+                            >
+                                {defaultTag}
+                                <StatusMark status="CARD" />
+                                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gray-100 text-gray-700">
+                                    <CreditCard className="h-6 w-6" aria-hidden="true" />
+                                </span>
+                                <span className="text-xs font-black text-gray-900">카드로 내기</span>
+                            </a>
+                        );
+                    }
                     if (method === 'CARD') {
                         return (
                             <div
@@ -460,7 +495,7 @@ export function PaymentMethodPicker({
                 })}
             </div>
             <p className="text-[10px] font-bold opacity-70">
-                페이 앱에서는 {cardName ?? '추천 카드'}로 결제하세요.
+                {cardAction ? '삼성페이·페이 앱' : '페이 앱'}에서는 {cardName ?? '추천 카드'}로 결제하세요.
             </p>
             {notOpenedAppId && (
                 <AppMissingNotice
