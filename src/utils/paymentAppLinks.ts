@@ -36,6 +36,8 @@ export interface PaymentAppLink {
     scheme: string;
     /** Everything after `scheme://`. */
     path: string;
+    /** The app maker's own web link that opens the app itself, so no intent wrapper is added. */
+    asIs?: true;
 }
 
 export interface PaymentAppAction {
@@ -157,7 +159,34 @@ export function membershipPartnerProviderIds(
 // The GoodDeal home inside the KakaoPay app, the link the GoodDeal observer app opens.
 const GOODDEAL_HOME_PATH = 'payweb?url=https%3A%2F%2Fgood-deal-web.kakaopay.com%2Fhome%2Fall';
 
-export function goodDealAction(): PaymentAppAction {
+/**
+ * GoodDeal brand ids, by our brand id, taken from links KakaoPay's own share button made.
+ * Never add a guessed id: a wrong GoodDeal link logged the user out of KakaoPay on 2026-12-02.
+ */
+const GOODDEAL_BRAND_IDS: Partial<Record<string, string>> = {
+    seveneleven: 'brd-6a62c889-d0cc4e-54edb880c2',
+};
+
+/**
+ * The brand's GoodDeal payment page, in the form KakaoPay's share link redirects to, without its
+ * share-channel tag. Opened as a plain https link, as checked on the owner's phone on 2026-12-02.
+ */
+function goodDealBrandPath(goodDealId: string): string {
+    const page = `https://good-deal-web.kakaopay.com/payment/${goodDealId}` +
+        '?appType=KAKAOPAY&back_funnel=HOME&isAuth=false&lockStatus=false';
+    return `link.kakaopay.com/u/payweb?url=${encodeURIComponent(page)}&bg_color=bg_grey&navigation=hide`;
+}
+
+export function goodDealAction(brandId?: string): PaymentAppAction {
+    const goodDealId = brandId ? GOODDEAL_BRAND_IDS[brandId] : undefined;
+    if (goodDealId) {
+        return {
+            appId: 'kakaopay',
+            title: '카카오페이',
+            links: [{ mode: 'CODE', label: '굿딜', scheme: 'https', path: goodDealBrandPath(goodDealId), asIs: true }],
+            hint: '이 브랜드의 굿딜 결제 화면이 바로 열려요. 키오스크나 포스기에서 바코드를 스캔하세요.',
+        };
+    }
     return {
         appId: 'kakaopay',
         title: '카카오페이',
@@ -166,14 +195,13 @@ export function goodDealAction(): PaymentAppAction {
     };
 }
 
-function payAction(combination: BenefitCombination): PaymentAppAction | undefined {
+function payAction(combination: BenefitCombination, brandId?: string): PaymentAppAction | undefined {
     const card = combination.cardName;
     // GoodDeal pays on its own page, not the KakaoPay payment screen: picking the brand on the
     // GoodDeal home shows a brand barcode that the kiosk or POS scans like a voucher.
-    // No direct brand link: a guessed `/brand/<id>` payweb link logged the user out of KakaoPay
-    // on 2026-12-02. See docs/kakaopay-gooddeal-observation.md.
+    // Brands with a known GoodDeal id open their payment page directly.
     if (combination.payProviderId === 'kakaopay-gooddeal') {
-        return goodDealAction();
+        return goodDealAction(brandId);
     }
     if (combination.payProviderId === 'kakaopay') {
         // Through KakaoTalk, which almost everyone has, rather than the separate KakaoPay app.
@@ -247,7 +275,7 @@ function payAction(combination: BenefitCombination): PaymentAppAction | undefine
 export function getPaymentAppActions(
     combination: BenefitCombination,
     layer: BenefitLayer,
-    options: { membershipPartners?: readonly string[] } = {},
+    options: { membershipPartners?: readonly string[]; brandId?: string } = {},
 ): PaymentAppAction[] {
     if (layer === 'DISCOUNT') {
         return Object.entries(MEMBERSHIP_APPS).flatMap(([providerId, app]) => {
@@ -259,7 +287,7 @@ export function getPaymentAppActions(
         });
     }
     if (layer === 'PAY') {
-        const pay = payAction(combination);
+        const pay = payAction(combination, options.brandId);
         return pay ? [pay] : [];
     }
     return [];
@@ -304,6 +332,7 @@ export function appMissingPath(appId: PaymentAppId): string {
 /**
  * Android Chrome opens the app, or goes to `fallbackUrl` when it is not installed.
  * iOS has no fallback, so it gets the bare scheme.
+ * An `asIs` link opens the app by itself, so every platform gets it unchanged.
  */
 export function buildPaymentAppHref(
     appId: PaymentAppId,
@@ -311,7 +340,7 @@ export function buildPaymentAppHref(
     platform: PaymentAppPlatform,
     origin: string,
 ): string {
-    if (platform !== 'android') return `${link.scheme}://${link.path}`;
+    if (platform !== 'android' || link.asIs) return `${link.scheme}://${link.path}`;
     const fallback = encodeURIComponent(`${origin}${appMissingPath(appId)}`);
     return `intent://${link.path}#Intent;scheme=${link.scheme};` +
         `package=${PAYMENT_APPS[appId].androidPackage};S.browser_fallback_url=${fallback};end`;

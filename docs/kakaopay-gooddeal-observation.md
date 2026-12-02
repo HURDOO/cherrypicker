@@ -158,11 +158,13 @@
 - `혜택` 표시와 배너가 지금 화면 어디에 있는지, 접근성 트리 없이 읽을 방법이 있는지
 - 행사 조건(기간·한도)을 바코드 화면 없이 확보하는 방법. 2026-12-02에는 찾지 못했다. 굿딜 웹은 앱 밖에서 500을 돌려주고, 상세로 가는 딥링크도 없었다. 그래서 상세를 열어 폰에서 거르는 방식을 택했다(TASK-27).
 
-## 브랜드 직접 열기 시도(2026-12-02, 중단)
+## 브랜드 직접 열기(2026-12-02)
 
-체리피커 결제 버튼이 굿딜 홈 대신 해당 브랜드 상세를 열 수 있는지 확인했다. 결론은 쓰지 않는다.
+체리피커 결제 버튼이 굿딜 홈 대신 해당 브랜드 결제 화면을 열 수 있는지 확인했다. 카카오페이 공유 링크가 가리키는 형식으로, 브랜드 ID를 아는 곳만 바로 연다.
 
-- 굿딜 웹 빌드의 라우터 필터에는 정적 `/home/all`, `/search`, `/guide`, `/onboarding`, `/list/like`, `/favorites`와 동적 `/payment/[…]`가 있다. 지연 로딩 청크의 목업 데이터에는 `payweb?url=…good-deal-web.kakaopay.com/brand/<brand_uuid>` 링크와 `brd-xxxxxxxx-…` 형식의 브랜드 ID가 있다. 목업은 sandbox용이라 운영 ID인지는 모른다.
+- 굿딜 웹 빌드의 라우터 필터에는 정적 `/home/all`, `/search`, `/guide`, `/onboarding`, `/list/like`, `/favorites`와 동적 `/payment/[…]`가 있다. 지연 로딩 청크의 목업에는 sandbox용 `/brand/<brand_uuid>` 링크와 `brd-…` 형식 ID가 있다.
 - 관측 앱이 상세를 연 상태에서 접근성 extras를 읽었지만 페이지 URL은 없었다(키는 위치·크기·`hint`·`chromeRole`·HTML 요소 값뿐). 관측 앱으로 브랜드 ID를 모을 수 없다.
-- 목업의 메가커피 ID로 `kakaopay://payweb?url=…%2Fbrand%2Fbrd-…`를 adb로 열자 카카오페이가 "허용되지 않은 접근"을 띄우고 로그인을 풀었다. 같은 앱에서 `/home/all` payweb 링크는 정상이다. 잘못된 ID 때문인지 경로 자체가 막힌 것인지 구분하지 않고 추가 시도를 멈췄다.
-- 사용자 계정 로그아웃이라는 비용이 있어서, 결제 버튼은 굿딜 홈 링크를 유지한다. 다시 시도하려면 운영 브랜드 ID를 앱 밖에서 확보하는 방법과 사용자 승인이 먼저 필요하다.
+- 실패: 목업 메가커피 ID로 `kakaopay://payweb?url=…%2Fbrand%2Fbrd-…`를 adb로 열자 카카오페이가 "허용되지 않은 접근"을 띄우고 로그인을 풀었다. `/brand/`는 운영 경로가 아니고, ID도 sandbox 값이었다.
+- 성공: 사용자가 세븐일레븐 상세의 공유 버튼으로 만든 링크에서 리워드 ID를 지운 단축 링크는 `https://link.kakaopay.com/u/payweb?url=https://good-deal-web.kakaopay.com/payment/<brand_uuid>?appType=KAKAOPAY&back_funnel=HOME&isAuth=false&lockStatus=false&t_ch=gooddeal-share&bg_color=bg_grey&navigation=hide&version=…`로 넘어간다(URL 인코딩 생략). 단축 링크와, `t_ch`·`version`을 뺀 이 링크를 사용자가 폰 브라우저에서 눌러 둘 다 세븐일레븐 굿딜 상세가 열리고 로그인이 유지됐다.
+- 적용: `src/utils/paymentAppLinks.ts`의 `GOODDEAL_BRAND_IDS`에 공유 링크로 확인한 ID만 넣는다(현재 세븐일레븐 `brd-6a62c889-d0cc4e-54edb880c2`). 이 링크는 intent로 감싸지 않고 https 그대로 연다. ID가 없는 브랜드는 굿딜 홈을 연다. 추측한 ID나 `kakaopay://` 직접 링크는 넣지 않는다.
+- 미검증: 체리피커 결제 버튼에서 누른 경우(안드로이드 Chrome·iOS)와 카카오페이 미설치 기기의 동작.

@@ -1865,7 +1865,12 @@ function HomePageContent() {
                                                         appActions={getPaymentAppActions(
                                                             selectedCombination,
                                                             layer,
-                                                            { membershipPartners },
+                                                            {
+                                                                membershipPartners,
+                                                                brandId: currentPaymentTarget?.kind === 'BRAND'
+                                                                    ? currentPaymentTarget.brand.id
+                                                                    : undefined,
+                                                            },
                                                         )}
                                                         payChoices={layer === 'PAY' ? payChoices : undefined}
                                                         fallback={

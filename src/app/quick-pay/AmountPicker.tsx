@@ -100,7 +100,9 @@ export function AmountPicker({ input, ownedCards, demo, month, onRecord }: {
                     const [rangeStart, rangeEnd] = baseBenefit.split('~');
                     const choices = result && !context.isOnline ? getPayChoiceActions(result, getOpenablePayIds(context.profile.enabledPayProviderIds)) : undefined;
                     const payOptions = [choices?.naverpay, choices?.kakaopay].filter(action => action !== undefined);
-                    const payActions = result && !context.isOnline ? getPaymentAppActions(result, 'PAY') : [];
+                    const payActions = result && !context.isOnline ? getPaymentAppActions(result, 'PAY', {
+                        brandId: context.target.kind === 'BRAND' ? context.target.brand.id : undefined,
+                    }) : [];
                     const hasKt = !context.isOnline && result?.steps.some(step => step.providerId === 'kt');
                     const showMembership = discounts.length > 0 || partner || Boolean(hasKt);
                     const hasBenefit = result && result.confirmedValue + result.conditionalValue > 0;
