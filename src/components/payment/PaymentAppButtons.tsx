@@ -12,6 +12,7 @@ import {
     buildPaymentAppHref,
     cardPayAction,
     detectPaymentAppPlatform,
+    isAppOnPlatform,
     PAYMENT_APPS,
     pickLink,
     type PaymentAppAction,
@@ -140,8 +141,7 @@ const QUICK_APP_STYLES: Record<PaymentAppId, { logo?: string; color: string }> =
     tmembership: { logo: 'skt', color: 'bg-[#3617ce]/25 text-[#552619]' },
     ktmembership: { logo: 'kt', color: 'bg-[#e8212a]/15 text-[#5c0a0e]' },
     uplusone: { logo: 'lguplus', color: 'bg-[#e6007e]/15 text-[#5c0033]' },
-    // Opened only from the 카드로 내기 button, which draws its own card icon.
-    samsungwallet: { color: 'bg-gray-100 text-gray-900' },
+    samsungwallet: { color: 'bg-[#1428a0]/15 text-[#0b1660]' },
 };
 
 function PaymentAppButton({
@@ -184,9 +184,11 @@ function PaymentAppButton({
         : link.label === '굿딜' ? '카카오페이 굿딜' : action.title ?? app.name;
     const buttonClass = 'flex min-h-14 w-full items-center justify-center gap-3 rounded-xl px-1.5 text-[12px] font-extrabold ' + style.color;
     const contents = preview && <>
-        {style.logo && (
+        {style.logo ? (
             // eslint-disable-next-line @next/next/no-img-element -- local provider logo
             <img src={'/brand-logos/providers/' + style.logo + '.png'} alt="" className="size-7 shrink-0 rounded-lg object-contain" />
+        ) : (
+            <CreditCard className="size-6 shrink-0" aria-hidden="true" />
         )}
         <span>{label}</span>
     </>;
@@ -274,7 +276,8 @@ export function PaymentAppButtons({ actions, preview = false, onOpen }: {
     const platform = usePaymentAppPlatform();
     const origin = useOrigin();
     // Without a phone only the barcodes the page draws itself are useful.
-    const shown = platform === 'other' && !preview ? actions.filter(action => action.barcode) : actions;
+    const onPlatform = actions.filter(action => isAppOnPlatform(action.appId, platform));
+    const shown = platform === 'other' && !preview ? onPlatform.filter(action => action.barcode) : onPlatform;
     if (shown.length === 0) return null;
     return (
         <div className={preview ? clsx('mt-4 grid gap-2', shown.length === 2 && 'grid-cols-2') : 'mt-3 space-y-3'}>
@@ -389,7 +392,7 @@ export function PaymentMethodPicker({
     const payIds = (Object.keys(actions) as PaymentPayId[])
         .filter(payId => !preferences.hiddenAppIds.includes(actions[payId]!.appId));
     if (platform === 'other' || payIds.length === 0) return null;
-    const walletAction = cardPayAction(platform);
+    const walletAction = platform === 'android' ? cardPayAction() : undefined;
     const cardAction = walletAction && !preferences.hiddenAppIds.includes(walletAction.appId)
         ? walletAction
         : undefined;

@@ -5,7 +5,7 @@ import { ChevronRight } from 'lucide-react';
 import { PaymentAppButtons } from '@/components/payment/PaymentAppButtons';
 import { calculateBestCombinations, type CombinationEngineInput } from '@/utils/combination';
 import { getFundingLabel } from '@/utils/combinationPresentation';
-import { getPayChoiceActions, getPaymentAppActions, membershipPartnerProviderIds } from '@/utils/paymentAppLinks';
+import { cardPayAction, getPayChoiceActions, getPaymentAppActions, membershipPartnerProviderIds } from '@/utils/paymentAppLinks';
 import { getOpenablePayIds } from '@/utils/paymentPreferences';
 import { findAmountBrackets, formatBracketBenefit, formatBracketRange, getCombinationActionKey, pickSteadyCombination } from './amountBrackets';
 import { usePaymentReturn, type PendingPayment } from './pendingPayment';
@@ -153,10 +153,9 @@ export function AmountPicker({ input, ownedCards, demo, month, onRecord }: {
                                     <div><StepTitle number={showMembership ? 2 : 1} title="결제" />
                                         <p className="mt-2 text-lg font-extrabold">{[result.payProviderName, getFundingLabel(result)].filter(Boolean).join(' · ')}</p>
                                         <PaymentAppButtons preview actions={payActions} onOpen={onOpenApp(range.from)} />
-                                        {payOptions.length > 0 && <>
-                                            <PaymentAppButtons preview actions={payOptions} onOpen={onOpenApp(range.from)} />
-                                            <p className="mt-2 font-system text-[10px] text-slate-600">앱에서 연결 카드와 혜택 적용 여부를 확인하세요</p>
-                                        </>}
+                                        {choices && <PaymentAppButtons preview actions={[cardPayAction(), ...payOptions]} onOpen={onOpenApp(range.from)} />}
+                                        {payOptions.length > 0 &&
+                                            <p className="mt-2 font-system text-[10px] text-slate-600">앱에서 연결 카드와 혜택 적용 여부를 확인하세요</p>}
                                     </div>
                                     {benefit !== '혜택 없음' && <p className="pt-2 text-sm font-extrabold text-slate-900"><span aria-hidden="true">▶ </span>예상 혜택 {benefit}</p>}
                                     {result.requiredChecks.map(check => <p key={check} className="text-sm text-amber-900">{check}</p>)}

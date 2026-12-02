@@ -687,6 +687,9 @@
 - 진행 기록 (2026-12-02):
   - 조사: 노트북 원격 세션에서 intent filter·APK 문자열을 읽고(사용자 확인 후 전달), 승인받은 주소를 `am start`로 시험했다. `samsungpay://simplepay`는 결제 화면 Activity에 닿지만 앱이 충돌한다. `samsungpay://launch?action=main`은 COLD·WARM 모두 월렛 홈(이 기기에서는 카드와 지문 요청이 뜨는 결제 화면)을 연다. 기록은 [결제 앱 딥링크 8절](./payment-app-deeplinks-2026-10.md), 전체 링크 목록은 [삼성월렛 링크 목록](./samsung-wallet-links-2026-12.md).
   - 구현: Android의 '카드로 내기'가 `launch?action=main`으로 삼성월렛을 여는 버튼이 됐다(`cardPayAction`·`samsungwallet` 앱, `src/utils/paymentAppLinks.ts`, `src/components/payment/PaymentAppButtons.tsx`). 앱이 없으면 `/app-missing`, 숨기기는 다른 앱 버튼과 같다. iOS·데스크톱은 그대로다. 결제수단 줄은 지금처럼 등록한 페이가 있을 때만 보인다.
+  - 홈의 금액 구간 화면(`src/app/quick-pay/AmountPicker.tsx`)도 카드 결제 단계에 `[삼성페이]`를 페이 버튼 앞에 붙인다. 삼성월렛은 App Store가 없어 iOS에서는 버튼을 빼고(`isAppOnPlatform`), 데스크톱은 다른 앱처럼 눌리지 않는 미리보기다.
+  - 검증: `npm test`(1041개)·`npm run lint`·`npm run build` 통과. 로컬 catalog 사본 DB의 production 서버와 새 프로필 headless Chrome(Android UA 390px)에서 신한 Deep Dream·카카오페이로 첫 설정 → 다이소: 금액 구간 화면에 `[삼성페이] [카카오페이]`와 삼성페이 `intent://launch?action=main#Intent;scheme=samsungpay;package=com.samsung.android.spay;…app-missing?app=samsungwallet` 주소, 정확한 금액 1만 원 화면에 `[카드로 내기(기본, 확정)] [카카오페이(확인 필요)]`, 같은 주소의 '카드로 내기' 링크, 앱이 열리지 않을 때 "삼성월렛 앱이 열리지 않았어요"·Play 스토어 설치·숨기기 안내, 가로 넘침 없음을 확인했다. 1280px에서는 결제수단 줄이 없고 금액 구간 화면 버튼은 미리보기다.
+  - 남은 일: 폰 Chrome에서 버튼을 눌러 삼성월렛이 열리는지 확인(사용자).
 
 ## [~] TASK-31 — iPhone에서 '카드로 내기'로 애플페이(지갑) 열기
 

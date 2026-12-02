@@ -6,6 +6,7 @@ import {
     buildPaymentAppHref,
     cardPayAction,
     detectPaymentAppPlatform,
+    isAppOnPlatform,
     getPayChoiceActions,
     getPaymentAppActions,
     membershipPartnerProviderIds,
@@ -267,15 +268,16 @@ describe('payment app links', () => {
         }))).toEqual({ hiddenAppIds: ['tmembership'], preferredModes: { naverpay: 'SAMSUNG_PAY' } });
     });
 
-    it('opens Samsung Pay from 카드로 내기 on Android only, falling back to the app-missing page', () => {
-        const action = cardPayAction('android');
-        expect(action?.appId).toBe('samsungwallet');
-        expect(buildPaymentAppHref('samsungwallet', action!.links[0], 'android', 'https://x.kr')).toBe(
+    it('opens Samsung Pay for the card payment on Android, falling back to the app-missing page', () => {
+        const action = cardPayAction();
+        expect(action.appId).toBe('samsungwallet');
+        expect(buildPaymentAppHref('samsungwallet', action.links[0], 'android', 'https://x.kr')).toBe(
             'intent://launch?action=main#Intent;scheme=samsungpay;package=com.samsung.android.spay;' +
             'S.browser_fallback_url=https%3A%2F%2Fx.kr%2Fapp-missing%3Fapp%3Dsamsungwallet;end'
         );
-        expect(cardPayAction('ios')).toBeUndefined();
-        expect(cardPayAction('other')).toBeUndefined();
+        expect(isAppOnPlatform('samsungwallet', 'android')).toBe(true);
+        expect(isAppOnPlatform('samsungwallet', 'ios')).toBe(false);
+        expect(isAppOnPlatform('kakaotalk', 'ios')).toBe(true);
     });
 
     it('sends Android-only apps to the Play Store on every platform', () => {

@@ -334,13 +334,17 @@ const SAMSUNG_PAY_CARD_LINK: PaymentAppLink = {
 };
 
 /**
- * What '카드로 내기' opens: Samsung Pay on Android, where Samsung Wallet is the usual way to pay
- * a card by phone. A link cannot pick the card, so the picker tells the user which card to pick.
- * Other platforms have no verified link and keep the plain card button.
+ * The card payment itself: Samsung Pay, the usual way to pay a card by phone on Android.
+ * A link cannot pick the card, so the screen tells the user which card to pick.
+ * Samsung Wallet is Android only, so buttons skip it elsewhere (`isAppOnPlatform`).
  */
-export function cardPayAction(platform: PaymentAppPlatform): PaymentAppAction | undefined {
-    if (platform !== 'android') return undefined;
-    return { appId: 'samsungwallet', links: [SAMSUNG_PAY_CARD_LINK] };
+export function cardPayAction(): PaymentAppAction {
+    return { appId: 'samsungwallet', title: '삼성페이', links: [SAMSUNG_PAY_CARD_LINK] };
+}
+
+/** Whether a phone on this platform can have the app. Android-only apps have no App Store id. */
+export function isAppOnPlatform(appId: PaymentAppId, platform: PaymentAppPlatform): boolean {
+    return platform !== 'ios' || PAYMENT_APPS[appId].appStoreId !== undefined;
 }
 
 /** The one link a button opens: the saved mode when the app has it, otherwise its first link. */
