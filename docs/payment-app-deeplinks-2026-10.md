@@ -232,3 +232,12 @@ intent://goOnePassMenu#Intent;scheme=mponepass;package=com.tms;S.browser_fallbac
 
 - 채택: KT `ktmembership://olleh`(홈의 [바코드] 안내), U+ `https://go.lguplus.com`(App Link, 아래 [혜택] 탭 안내). U+one은 앱 프로세스가 새로 뜰 때마다 간편로그인을 요구하고, 이미 떠 있으면 생략한다.
 - 확인하지 못한 것: 폰 Chrome에서 실제 버튼을 눌렀을 때의 동작, iOS(scheme·App Store ID `451095024`·`945578864`), 혜택 탭 직행 주소.
+
+### 위젯·바로가기 조사 (2026-12-02, 2차)
+
+- 방법: 노트북 adb. 사용자가 직접 누른 직후 `dumpsys activity activities`의 맨 위 기록(act·dat·cmp·flg)만 읽고, `aapt2 dump xmltree`로 manifest를 확인했다. dump는 사용자가 메모장으로 먼저 확인한 뒤 읽었다. extras 값은 읽지 않았다.
+- 앱 바로가기: 두 앱 모두 static·dynamic·pinned 바로가기가 없다.
+- U+one [혜택] 탭의 멤버십 바코드: 별도 화면 없이 `MainActivity` 안에서 보인다. 새 intent가 생기지 않아 주소로 열 수 없다.
+- U+one 홈 위젯 바코드: `.homewidget.MembershipBarcodeActivity`(삼성 위젯용 `SamsungWidgetMembershipBarcodeActivity`도 있다)가 열린다. `exported=true`, singleInstance지만 intent-filter가 없고 위젯이 extras를 넣는다. Chrome은 `intent://`의 component를 지우므로 웹에서는 부를 수 없다.
+- KT [바코드]: `.BankPayNoMainCardViewControl`이 열린다. 내보내지 않은 화면이고 `KPAY_BROADCAST` 권한이 걸려 있어 앱 밖에서 열 수 없다. KT 위젯(`.WidgetProvider` 1~3)은 누르지 않았다. 위젯이 같은 화면을 연다 해도 웹에서 부를 길은 없다.
+- 결론: 두 앱 모두 웹에서 바코드로 바로 가는 주소가 없다. 지금의 앱 홈 + 누를 곳 안내를 유지한다.

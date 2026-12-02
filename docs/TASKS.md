@@ -657,6 +657,7 @@
     2. 사용자가 직접 누르고 메타데이터만 읽기: U+one 멤버십 위젯의 바코드, U+one [혜택] 탭의 멤버십 바코드, KT 홈의 [바코드], KT 위젯이 있으면 그것까지. 누른 직후 `dumpsys activity activities`로 맨 위 기록의 act·dat·cmp·flg를 읽는다. 개인 식별값처럼 보이는 값은 가린다.
     3. 찾은 바코드 화면이 `exported`인지, BROWSABLE intent-filter가 있는지 확인한다.
     4. 웹에서 부를 수 있는 주소(BROWSABLE scheme·App Link, 또는 바로가기 data URI)가 나오면 승인을 받고 `am start`로 COLD·WARM 두 번 확인한다. 그 뒤 폰 Chrome에서 실제 버튼을 누른다. 웹에서 부를 수 없는 경로(위젯 broadcast, 내보내지 않은 화면)뿐이면 지금의 앱 홈 + 안내를 유지한다.
+  - 위젯·바로가기 조사 결과(2026-12-02): 웹에서 바코드로 바로 가는 주소가 없다. 두 앱 모두 바로가기가 없고, U+one 위젯 바코드 화면은 내보냈지만 intent-filter가 없으며(위젯 extras 필요), 앱 안 [혜택] 바코드는 `MainActivity` 안이다. KT 바코드 화면은 내보내지 않은 권한 보호 화면이다. 앱 홈 + 안내를 유지한다. 자세한 기록은 [결제 앱 딥링크 7절](./payment-app-deeplinks-2026-10.md).
 
 ## [>] TASK-29 — KT멤버십을 T멤버십과 같은 수준으로 지원
 
