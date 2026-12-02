@@ -78,7 +78,7 @@ describe('promotion source parsers', () => {
             ['POINTS'],
         ]);
         expect(offers[2].offer.action.type).toBe('POINTS');
-        expect(offers.every(item => item.autoPublish === false)).toBe(true);
+        expect(offers.every(item => item.autoPublish === true)).toBe(true);
     });
 
     it('does not mistake coupon download instructions for the purchase channel', () => {
@@ -158,7 +158,7 @@ describe('promotion source parsers', () => {
                 sharedFields: ['dailyCount', 'dailyAmount', 'monthlyCount'],
             },
         ]);
-        expect(offers.every(item => item.autoPublish === false)).toBe(true);
+        expect(offers.every(item => item.autoPublish === true)).toBe(true);
     });
 
     it('keeps SKT product conditions out of the confirmed total and notes excluded stores', () => {
@@ -191,7 +191,7 @@ describe('promotion source parsers', () => {
 
         expect(offers).toHaveLength(2);
         expect(offers.every(item => (
-            item.autoPublish === false &&
+            item.autoPublish === true &&
             item.offer.certainty === 'CONDITIONAL' &&
             item.offer.condition.applicabilityScope === 'PRODUCT_SET' &&
             item.offer.condition.calculationMode === 'CONDITIONAL' &&
@@ -242,7 +242,7 @@ describe('promotion source parsers', () => {
             '일부 특수 매장(휴게소, 리조트, 공항 등)에서는 할인/적립/사용 불가합니다.'
         );
         expect(cu.offer.limitConfig.dailyCount).toBe(1);
-        expect(cu.autoPublish).toBe(false);
+        expect(cu.autoPublish).toBe(true);
     });
 
     it('reads "사용하실 수 없습니다" store exclusions as a note, not a store check', () => {
@@ -502,10 +502,10 @@ describe('promotion source parsers', () => {
         expect(offers[1].offer.action.maxBenefit).toBe(10_000);
     });
 
-    it('reads nothing from a Paris Baguette KT page that leaves a tier out', () => {
+    it('reads nothing from a Paris Baguette KT page that names a tier twice', () => {
         const html = `
-            <h2>VVIP / VIP</h2><h3>1,000원당 100원 할인</h3>
-            <h2>SILVER / WHITE / 일반</h2><h3>1,000원당 50원 할인</h3>
+            <h2>VVIP / VIP / GOLD</h2><h3>1,000원당 100원 할인</h3>
+            <h2>GOLD / SILVER / WHITE / 일반</h2><h3>1,000원당 50원 할인</h3>
         `;
         expect(parseParisMembershipHtml(html, 'kt', 'https://example.com/paris-kt')).toEqual([]);
     });

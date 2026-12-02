@@ -62,7 +62,7 @@ describe('preserved official promotion response fixtures', () => {
                 dailyCount: 1, dailyAmount: 10_000, minSpend: 1_000,
             },
         ]);
-        expect(offers.every(offer => offer.autoPublish === false)).toBe(true);
+        expect(offers.every(offer => offer.autoPublish === true)).toBe(true);
         expect(new Set(offers.map(offer => offer.offer.usageGroupId))).toEqual(
             new Set(['telecom:skt:brand:cu'])
         );

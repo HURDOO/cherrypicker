@@ -1202,7 +1202,10 @@ export function parseSktMembershipHtml(
                     ...(minSpend && !mixedBenefit && { minSpend }),
                     limitConfig: effectiveLimitConfig,
                     discoveredBrand: resolvedBrand.discoveredBrand,
-                    autoPublish: false,
+                    // Publishes once the candidate audit passes (evidence for every calculated field,
+                    // every detected detail condition structured, no high-risk field dropped).
+                    // Several benefits or rates in one line still wait for a person.
+                    autoPublish: !mixedBenefit,
                     reviewOnly: true,
                     manualCheckRequired: false,
                     applicabilityScope: itemScope.scope,
@@ -1247,7 +1250,8 @@ const KT_TIER_GROUP = /((?:VVIP|VIP|GOLD|SILVER|WHITE|일반)(?:\s*\/?\s*(?:VVIP
 /**
  * KT tier groups as Paris Baguette prints them, e.g. "VVIP / VIP" then "1,000원당 100원 할인".
  * The grouping changes over time (GOLD moved to the lower rate by 2026-12-02), so the groups
- * are read from the page, and only a page whose groups cover every KT tier exactly once counts.
+ * are read from the page. A tier the page no longer lists ends like any missing offer, through
+ * the removal policy; a page that names a tier twice is not trusted at all.
  */
 function parisKtTierConfigs(text: string) {
     const configs = [...text.matchAll(KT_TIER_GROUP)].map(match => ({
@@ -1255,7 +1259,7 @@ function parisKtTierConfigs(text: string) {
         pattern: new RegExp(match[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
     }));
     const covered = configs.flatMap(config => config.tiers);
-    return covered.length === KT_TIERS.length && KT_TIERS.every(tier => covered.includes(tier)) ? configs : [];
+    return new Set(covered).size === covered.length && covered.every(tier => KT_TIERS.includes(tier)) ? configs : [];
 }
 
 export function parseParisMembershipHtml(

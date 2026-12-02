@@ -239,8 +239,8 @@ describe('official promotion collection lifecycle', () => {
         expect(firstResults.find(result => result.sourceId === 'skt-membership'))
             .toMatchObject({
                 discovered: 4,
-                published: 0,
-                reviewRequired: 4,
+                published: 4,
+                reviewRequired: 0,
                 message: 'SKT 목록 1건과 상세 1건을 완전 수집하고 1개 브랜드를 구조화했습니다.',
             });
         const firstNaverPayResult = firstResults.find(
@@ -312,11 +312,12 @@ describe('official promotion collection lifecycle', () => {
             .filter(offer => (
                 offer.providerId === 'skt'
                 && offer.brandIds.includes('cu')
-            ))).toHaveLength(0);
+                && offer.status === 'PUBLISHED'
+            ))).toHaveLength(4);
         expect(firstCandidates.filter(candidate => (
             candidate.diff.collectionSourceId === 'skt-membership'
         )).every(candidate => (
-            candidate.status === 'PENDING'
+            candidate.status === 'APPROVED'
             && candidate.audit?.blockingErrors.length === 0
             && candidate.parsedOffer.usageGroupId === 'telecom:skt:brand:cu'
         ))).toBe(true);
