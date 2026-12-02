@@ -72,4 +72,21 @@ describe('public benefit catalog', () => {
         expect(snapshot.cards.map(card => card.id)).toEqual(['pack_card']);
         expect(snapshot.rules.map(item => item.id)).toEqual(['pack_rule']);
     });
+
+    it('carries the GoodDeal id of a brand that has one', () => {
+        integrationDb.insert(schema.brands).values([
+            { id: 'seveneleven', name: '세븐일레븐', categoryId: 'cafe' },
+            { id: 'gs25', name: 'GS25', categoryId: 'cafe' },
+        ]).run();
+        integrationDb.insert(schema.goodDealBrandLinks).values({
+            brandId: 'seveneleven',
+            goodDealId: 'brd-6a62c889-d0cc4e-54edb880c2',
+            verifiedAt: new Date('2026-12-02T06:40:00Z'),
+        }).run();
+
+        const brands = catalogServer.getBenefitCatalogSnapshot().brands;
+
+        expect(brands.find(brand => brand.id === 'seveneleven')?.goodDealId).toBe('brd-6a62c889-d0cc4e-54edb880c2');
+        expect(brands.find(brand => brand.id === 'gs25')).not.toHaveProperty('goodDealId');
+    });
 });

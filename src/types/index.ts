@@ -46,6 +46,8 @@ export interface Brand {
     order?: number;
     /** Omitted means `BROWSE`. */
     discoveryVisibility?: BrandDiscoveryVisibility;
+    /** KakaoPay GoodDeal brand id (`brd-…`) from a KakaoPay share link, for opening its GoodDeal page. */
+    goodDealId?: string;
 }
 
 export type PaymentTarget =

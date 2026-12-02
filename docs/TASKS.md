@@ -699,6 +699,16 @@
 - 보류 이유: 사용자 결정. iPhone 실기기 확인이 필요하다. 웹에서 애플페이 결제 화면(측면 버튼 두 번)을 띄우는 공식 방법은 없고, 지갑 앱을 여는 주소(`shoebox://` 등)는 비공식이라 확인 전에는 쓰지 않는다.
 - 다시 시작할 때: TASK-30의 버튼 구조를 iOS로 넓히고, 실기기 Safari에서 열리는 화면과 앱 없음·실패 안내를 확인한다.
 
+## [-] TASK-32 — 굿딜 결제 버튼이 브랜드 굿딜 결제 화면을 바로 열기
+
+- 범위: 굿딜 추천의 카카오페이 버튼이 굿딜 홈 대신 그 브랜드의 굿딜 결제 화면을 연다. 브랜드 ID(`brd-…`)는 사용자가 카카오페이 공유 버튼으로 만든 링크에서만 얻어 DB(`gooddeal_brand_links`)에 두고, 공개 catalog `Brand.goodDealId`로 내보낸다. ID가 없는 브랜드는 굿딜 홈을 연다. 관측 앱으로 ID를 자동 수집하지 않는다.
+- 배경(2026-12-02): [굿딜 문서 · 브랜드 직접 열기](./kakaopay-gooddeal-observation.md#브랜드-직접-열기2026-12-02). 추측한 `/brand/<id>` 링크는 카카오페이 로그아웃을 일으켰다. 공유 링크가 가리키는 `link.kakaopay.com/u/payweb?url=…/payment/<id>`는 사용자 폰에서 세븐일레븐으로 열렸다.
+- 진행 기록(2026-12-02): 브랜치 `feat/gooddeal-brand-links`(worktree `worktrees/cherrypicker-gooddeal-links`). migration `0024_gooddeal-brand-links`, `npm run gooddeal:link`(로컬 저장), `npm run catalog:sync -- gooddeal-links`(운영 반영)를 추가했다. `npm run lint`, `npm test`(1047개), `npm run build`가 통과했다. 임시 DB 두 개와 `next start`로 단축 링크 해석 → 로컬 저장 → dry-run·실제 동기화 → 공개 catalog의 `goodDealId`, 토큰 없는 요청 401을 확인했다. 사용자 결정으로 다른 수정과 함께 배포한다.
+- 완료 조건:
+  - 운영에 migration이 적용되고 `catalog:sync -- gooddeal-links`로 받은 ID가 공개 catalog에 실린다.
+  - 사용자 폰에서 체리피커의 굿딜 버튼이 세븐일레븐 굿딜 결제 화면을 열고 카카오페이 로그인이 유지된다.
+  - 사용자가 보낸 자주 쓰는 브랜드의 공유 링크가 등록된다.
+
 ## [x] TASK-08 — 확실한 삭제 감지 후보를 자동 만료
 
 - 범위: 정상적으로 완결된 공식 출처 수집에서 반복적으로 사라진 게시 프로모션을 증거 기반으로 자동 승인·만료해 관리자 검수 큐의 반복 작업을 줄인다.

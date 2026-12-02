@@ -1863,8 +1863,8 @@ function HomePageContent() {
                                                             layer,
                                                             {
                                                                 membershipPartners,
-                                                                brandId: currentPaymentTarget?.kind === 'BRAND'
-                                                                    ? currentPaymentTarget.brand.id
+                                                                goodDealId: currentPaymentTarget?.kind === 'BRAND'
+                                                                    ? currentPaymentTarget.brand.goodDealId
                                                                     : undefined,
                                                             },
                                                         )}

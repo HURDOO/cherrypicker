@@ -169,14 +169,6 @@ export function membershipPartnerProviderIds(
 const GOODDEAL_HOME_PATH = 'payweb?url=https%3A%2F%2Fgood-deal-web.kakaopay.com%2Fhome%2Fall';
 
 /**
- * GoodDeal brand ids, by our brand id, taken from links KakaoPay's own share button made.
- * Never add a guessed id: a wrong GoodDeal link logged the user out of KakaoPay on 2026-12-02.
- */
-const GOODDEAL_BRAND_IDS: Partial<Record<string, string>> = {
-    seveneleven: 'brd-6a62c889-d0cc4e-54edb880c2',
-};
-
-/**
  * The brand's GoodDeal payment page, in the form KakaoPay's share link redirects to, without its
  * share-channel tag. Opened as a plain https link, as checked on the owner's phone on 2026-12-02.
  */
@@ -186,9 +178,17 @@ function goodDealBrandPath(goodDealId: string): string {
     return `link.kakaopay.com/u/payweb?url=${encodeURIComponent(page)}&bg_color=bg_grey&navigation=hide`;
 }
 
-export function goodDealAction(brandId?: string): PaymentAppAction {
-    const goodDealId = brandId ? GOODDEAL_BRAND_IDS[brandId] : undefined;
-    if (goodDealId) {
+/** GoodDeal brand ids look like `brd-6a62c889-d0cc4e-54edb880c2` or a full `brd-<uuid>`. */
+export function isGoodDealId(value: string): boolean {
+    return /^brd-[0-9a-f]{6,12}(?:-[0-9a-f]{2,12}){2,4}$/.test(value);
+}
+
+/**
+ * GoodDeal ids come from the catalog (`Brand.goodDealId`), which only holds ids taken from
+ * KakaoPay's own share links: a guessed GoodDeal link logged the user out of KakaoPay on 2026-12-02.
+ */
+export function goodDealAction(goodDealId?: string): PaymentAppAction {
+    if (goodDealId && isGoodDealId(goodDealId)) {
         return {
             appId: 'kakaopay',
             title: '카카오페이',
@@ -204,13 +204,13 @@ export function goodDealAction(brandId?: string): PaymentAppAction {
     };
 }
 
-function payAction(combination: BenefitCombination, brandId?: string): PaymentAppAction | undefined {
+function payAction(combination: BenefitCombination, goodDealId?: string): PaymentAppAction | undefined {
     const card = combination.cardName;
     // GoodDeal pays on its own page, not the KakaoPay payment screen: picking the brand on the
     // GoodDeal home shows a brand barcode that the kiosk or POS scans like a voucher.
     // Brands with a known GoodDeal id open their payment page directly.
     if (combination.payProviderId === 'kakaopay-gooddeal') {
-        return goodDealAction(brandId);
+        return goodDealAction(goodDealId);
     }
     if (combination.payProviderId === 'kakaopay') {
         // Through KakaoTalk, which almost everyone has, rather than the separate KakaoPay app.
@@ -284,7 +284,7 @@ function payAction(combination: BenefitCombination, brandId?: string): PaymentAp
 export function getPaymentAppActions(
     combination: BenefitCombination,
     layer: BenefitLayer,
-    options: { membershipPartners?: readonly string[]; brandId?: string } = {},
+    options: { membershipPartners?: readonly string[]; goodDealId?: string } = {},
 ): PaymentAppAction[] {
     if (layer === 'DISCOUNT') {
         return Object.entries(MEMBERSHIP_APPS).flatMap(([providerId, app]) => {
@@ -296,7 +296,7 @@ export function getPaymentAppActions(
         });
     }
     if (layer === 'PAY') {
-        const pay = payAction(combination, options.brandId);
+        const pay = payAction(combination, options.goodDealId);
         return pay ? [pay] : [];
     }
     return [];

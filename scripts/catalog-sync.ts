@@ -3,9 +3,10 @@ import './load-env';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { sqlite } from '../src/db';
+import { db, sqlite } from '../src/db';
 import { buildCatalogReleaseBundle, parseCatalogReleaseBundle } from '../src/lib/catalog-release';
 import { stableStringify } from '../src/lib/catalog-sync-common';
+import { buildGoodDealBrandLinkBundle } from '../src/lib/gooddeal-brand-links';
 import {
     buildManualPromotionRelease,
     MANUAL_PROMOTION_PROVIDERS,
@@ -21,6 +22,7 @@ import { exportPromotionHandover, GOODDEAL_PROVIDER_ID } from '../src/lib/promot
  *   npm run catalog:sync -- release --target=<url> [--dry-run] [--allow-shrink] [--bundle=<saved bundle>]
  *   npm run catalog:sync -- handover --target=<url>
  *   npm run catalog:sync -- manual-promotions --provider=kt --target=<url> [--dry-run] [--bundle=<saved bundle>]
+ *   npm run catalog:sync -- gooddeal-links --target=<url> [--dry-run]
  *   npm run catalog:sync -- verify --reference=<local server url> --target=<url>
  */
 
@@ -142,6 +144,19 @@ async function manualPromotions() {
     console.log(JSON.stringify(result, null, 2));
 }
 
+/** Sends every local GoodDeal brand id (`npm run gooddeal:link`); ids not in the bundle stay on the target. */
+async function goodDealLinks() {
+    const target = targetUrl();
+    const bundle = buildGoodDealBrandLinkBundle(db);
+    console.log(`GoodDeal brand ids: ${bundle.items.length}`);
+    const result = await call(target, `/api/catalog-sync/gooddeal-links${flag('dry-run') ? '?dryRun=1' : ''}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bundle),
+    });
+    console.log(JSON.stringify(result, null, 2));
+}
+
 async function handover() {
     const target = targetUrl();
     const { manifest, chunks } = exportPromotionHandover(sqlite, { sourceCommit: sourceCommit() });
@@ -232,6 +247,7 @@ const commands: Record<string, () => Promise<void>> = {
     release,
     handover,
     'manual-promotions': manualPromotions,
+    'gooddeal-links': goodDealLinks,
     verify,
 };
 

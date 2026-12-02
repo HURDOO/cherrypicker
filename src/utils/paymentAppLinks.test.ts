@@ -106,20 +106,20 @@ describe('payment app actions', () => {
         expect(appStoreUrl('kakaopay', 'ios')).toBe('https://apps.apple.com/kr/app/id1464496236');
     });
 
-    it('opens the brand GoodDeal page with the link checked on the phone when the brand id is known', () => {
+    it('opens the brand GoodDeal page with the link checked on the phone when the catalog has its id', () => {
         // The exact link the owner opened on 2026-12-02: KakaoPay's share link without its share tag.
         const checked = 'https://link.kakaopay.com/u/payweb?url=https%3A%2F%2Fgood-deal-web.kakaopay.com' +
             '%2Fpayment%2Fbrd-6a62c889-d0cc4e-54edb880c2%3FappType%3DKAKAOPAY%26back_funnel%3DHOME' +
             '%26isAuth%3Dfalse%26lockStatus%3Dfalse&bg_color=bg_grey&navigation=hide';
         const goodDeal = combination({ payProviderId: 'kakaopay-gooddeal', fundingType: 'MONEY' });
-        const [action] = getPaymentAppActions(goodDeal, 'PAY', { brandId: 'seveneleven' });
+        const [action] = getPaymentAppActions(goodDeal, 'PAY', { goodDealId: 'brd-6a62c889-d0cc4e-54edb880c2' });
         expect(action.links[0].label).toBe('굿딜');
         expect(action.hint).toContain('바로 열려요');
         for (const platform of ['android', 'ios', 'other'] as const) {
             expect(buildPaymentAppHref('kakaopay', action.links[0], platform, 'https://example.test')).toBe(checked);
         }
         // Brands without a known id keep the GoodDeal home.
-        const [other] = getPaymentAppActions(goodDeal, 'PAY', { brandId: 'gs25' });
+        const [other] = getPaymentAppActions(goodDeal, 'PAY', {});
         expect(other.links[0].scheme).toBe('kakaopay');
     });
 

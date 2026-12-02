@@ -56,6 +56,7 @@ const toCatalogBrand = (brand: Brand): CatalogBrand => ({
     ...(brand.iconName && { iconName: brand.iconName }),
     ...(brand.order !== undefined && { order: brand.order }),
     ...(brand.discoveryVisibility === 'SEARCH_ONLY' && { discoveryVisibility: 'SEARCH_ONLY' as const }),
+    ...(brand.goodDealId && { goodDealId: brand.goodDealId }),
 });
 
 const toCatalogCard = (card: Card): CatalogCard => ({

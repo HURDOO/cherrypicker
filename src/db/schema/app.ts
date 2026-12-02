@@ -599,6 +599,19 @@ export const merchantRouteVerifications = sqliteTable('merchant_route_verificati
     ),
 ]);
 
+/**
+ * KakaoPay GoodDeal brand ids (`brd-…`), only from links KakaoPay's own share button made.
+ * The pay button opens the brand's GoodDeal payment page with it; a guessed link can log the
+ * user out of KakaoPay (docs/kakaopay-gooddeal-observation.md).
+ */
+export const goodDealBrandLinks = sqliteTable('gooddeal_brand_links', {
+    brandId: text('brand_id')
+        .primaryKey()
+        .references(() => brands.id, { onDelete: 'cascade' }),
+    goodDealId: text('gooddeal_id').notNull().unique(),
+    verifiedAt: integer('verified_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
 export const userCardPerformances = sqliteTable('user_card_performances', {
     id: integer('id').primaryKey({ autoIncrement: true }),
     userId: text('user_id')

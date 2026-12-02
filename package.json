@@ -17,6 +17,7 @@
     "db:backup": "tsx scripts/backup-db.ts",
     "db:verify-backup": "tsx scripts/verify-db-backup.ts",
     "catalog:sync": "tsx scripts/catalog-sync.ts",
+    "gooddeal:link": "tsx scripts/gooddeal-link.ts",
     "promotions:collect": "tsx scripts/collect-promotions.ts",
     "cards:collect": "tsx scripts/collect-card-benefits.ts",
     "cards:verify": "tsx scripts/collect-card-benefits.ts --all",

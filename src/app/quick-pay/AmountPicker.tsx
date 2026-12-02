@@ -100,7 +100,7 @@ export function AmountPicker({ input, ownedCards, demo, month, onRecord }: {
                     const [rangeStart, rangeEnd] = baseBenefit.split('~');
                     const choices = result && !context.isOnline ? getPayChoiceActions(result, getOpenablePayIds(context.profile.enabledPayProviderIds)) : undefined;
                     const payActions = result && !context.isOnline ? getPaymentAppActions(result, 'PAY', {
-                        brandId: context.target.kind === 'BRAND' ? context.target.brand.id : undefined,
+                        goodDealId: context.target.kind === 'BRAND' ? context.target.brand.goodDealId : undefined,
                     }) : [];
                     const hasKt = !context.isOnline && result?.steps.some(step => step.providerId === 'kt');
                     const showMembership = discounts.length > 0 || partner || Boolean(hasKt);

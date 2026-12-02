@@ -8,6 +8,7 @@ import {
     cardBenefitRevisions,
     cards,
     categories,
+    goodDealBrandLinks,
     merchantRouteVerifications,
     promotionOffers,
     promotionCollectionRuns,
@@ -95,6 +96,8 @@ export function getBenefitCatalogSnapshot(): BenefitCatalogSnapshot {
                 .where(isNull(brands.userId))
                 .orderBy(asc(brands.sortOrder), asc(brands.name), asc(brands.id))
                 .all();
+            const goodDealIds = new Map(tx.select().from(goodDealBrandLinks).all()
+                .map(link => [link.brandId, link.goodDealId]));
             const publishedCardIds = new Set(systemCards.map(card => card.id));
             // A card taken back to DRAFT keeps its rule rows for history; only published cards' rules are public.
             const rules = tx.select().from(benefitRules)
@@ -130,7 +133,11 @@ export function getBenefitCatalogSnapshot(): BenefitCatalogSnapshot {
                     .orderBy(asc(categories.sortOrder), asc(categories.name), asc(categories.id))
                     .all()
                     .map(toCategory),
-                brands: brandRows.map(row => toBrand(withResolvedDiscovery(row, browsableAutoBrandIds))),
+                brands: brandRows.map(row => {
+                    const brand = toBrand(withResolvedDiscovery(row, browsableAutoBrandIds));
+                    const goodDealId = goodDealIds.get(row.id);
+                    return goodDealId ? { ...brand, goodDealId } : brand;
+                }),
                 cards: systemCards,
                 rules,
                 providers: tx.select().from(promotionProviders)
