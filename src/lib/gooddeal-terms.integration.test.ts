@@ -7,6 +7,7 @@ import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as schema from '@/db/schema';
 import type { GoodDealObservation, GoodDealTerms } from './gooddeal-observation';
+import type { GoodDealNoticeAnalysis } from './gooddeal-notices';
 
 interface MigrationJournal {
     entries: Array<{ tag: string }>;
@@ -33,16 +34,19 @@ const day = (dayOfMonth: number) => new Date(Date.UTC(2026, 11, dayOfMonth, 0, 0
 const observation = (
     observedAt: Date,
     parserVersion: number,
-    events: Record<string, { rate: number; terms?: GoodDealTerms }> = {},
+    events: Record<string, {
+        rate: number;
+        terms?: GoodDealTerms;
+        notices?: string[];
+        noticeAnalysis?: GoodDealNoticeAnalysis;
+    }> = {},
 ): GoodDealObservation => ({
     observedAt,
     kakaopayVersion: '26.11.0',
     parserVersion,
     items: brands.map(brand => {
         const event = events[brand];
-        return event
-            ? { brand, rate: event.rate, ...(event.terms && { terms: event.terms }) }
-            : { brand, rate: 5 };
+        return event ? { brand, ...event } : { brand, rate: 5 };
     }),
     structure: ['items=60 badgeNodes=0'],
 });
@@ -54,6 +58,15 @@ const offerOf = (brand: string) => integrationDb.select().from(schema.promotionO
     .all()
     .find(offer => offer.brandIds.length === 1 && offer.title.startsWith(`${brand} `));
 const terms = { maxDiscount: 5_000, dailyCount: 1, endsOn: '2026-12-31' };
+const noStackingLine = '제휴 할인(카드, 통신사, 기타 제휴 행사 등)/ 매장 할인 행사/ 기타 온라인 쿠폰 사용 등은 중복 적용 불가합니다.';
+const notices = [noStackingLine];
+const noticeAnalysis: GoodDealNoticeAnalysis = {
+    noticeHash: 'notice-hash',
+    provider: 'openai',
+    noStacking: { quote: noStackingLine },
+    excludedItems: [],
+    excludedStores: [],
+};
 const limited = {
     status: 'PUBLISHED',
     action: { value: 20, maxBenefit: 5_000 },
@@ -88,10 +101,14 @@ describe('GoodDeal detail-screen limits', () => {
 
         expect(ingest(observation(day(2), 3, {
             [eventBrand]: { rate: 20, terms },
-            [otherEvent]: { rate: 20, terms },
+            [otherEvent]: { rate: 20, terms, notices, noticeAnalysis },
         }))).toMatchObject({ status: 'applied', reviewRequired: 0 });
         expect(offerOf(eventBrand)).toMatchObject(limited);
-        expect(offerOf(otherEvent)).toMatchObject(limited);
+        expect(offerOf(otherEvent)).toMatchObject({
+            ...limited,
+            compatibility: { exclusiveWithOtherProviders: true },
+        });
+        expect(offerOf(eventBrand)?.compatibility.exclusiveWithOtherProviders).toBeUndefined();
 
         // The detail read failed: same rate, so yesterday's limits stay.
         expect(ingest(observation(day(3), 3, {
@@ -100,6 +117,7 @@ describe('GoodDeal detail-screen limits', () => {
         }))).toMatchObject({ status: 'applied', reviewRequired: 0 });
         expect(offerOf(eventBrand)).toMatchObject(limited);
         expect(offerOf(eventBrand)?.condition.requiredNote).toContain('12월 2일 굿딜 상세 화면 기준');
+        expect(offerOf(otherEvent)?.compatibility.exclusiveWithOtherProviders).toBe(true);
 
         // A new rate is a new event, so its limits are unknown until the next read.
         expect(ingest(observation(day(4), 3, {
@@ -112,6 +130,7 @@ describe('GoodDeal detail-screen limits', () => {
             limitConfig: {},
         });
         expect(offerOf(otherEvent)?.endsAt ?? null).toBeNull();
+        expect(offerOf(otherEvent)?.compatibility.exclusiveWithOtherProviders).toBeUndefined();
         expect(offerOf(eventBrand)).toMatchObject(limited);
 
         // Limits read on 12월 2일 are not kept past seven days.

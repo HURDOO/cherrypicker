@@ -1,7 +1,12 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { handleRouteError, HttpError, readJsonObject } from '@/lib/api-server';
 import { parseGoodDealUpload } from '@/lib/gooddeal-observation';
-import { ingestGoodDealObservation } from '@/lib/promotion-collector';
+import {
+    createGoodDealNoticeProvider,
+    goodDealNoticeMaxCalls,
+    withGoodDealNoticeAnalysis,
+} from '@/lib/gooddeal-notices';
+import { ingestGoodDealObservation, recentGoodDealDocumentContents } from '@/lib/promotion-collector';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,8 +33,17 @@ function assertUploadToken(request: Request) {
 export async function POST(request: Request) {
     try {
         assertUploadToken(request);
-        const observation = parseGoodDealUpload(await readJsonObject(request, MAX_BODY_BYTES));
-        const result = ingestGoodDealObservation(observation);
+        const uploaded = parseGoodDealUpload(await readJsonObject(request, MAX_BODY_BYTES));
+        // Brand notices are read before the synchronous ingest; unchanged notices reuse their reading.
+        const notices = await withGoodDealNoticeAnalysis(uploaded, {
+            history: recentGoodDealDocumentContents(),
+            provider: createGoodDealNoticeProvider(),
+            maxCalls: goodDealNoticeMaxCalls(),
+        });
+        const result = {
+            ...ingestGoodDealObservation(notices.observation),
+            notices: { analyzed: notices.analyzed, cached: notices.cached, diagnostics: notices.diagnostics },
+        };
         return Response.json(result, {
             status: result.status === 'held' ? 422 : 200,
             headers: { 'Cache-Control': 'no-store' },

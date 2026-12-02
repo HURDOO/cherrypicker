@@ -7,6 +7,7 @@ import {
     type ParsedPromotion,
 } from './promotion-parsers';
 import type { CollectedPromotionSourceDocument } from './promotion-source-bundle';
+import { isNoticeList, type GoodDealNoticeAnalysis } from './gooddeal-notices';
 
 /**
  * KakaoPay GoodDeal rates read on the owner's phone by the observer app
@@ -48,15 +49,23 @@ export interface GoodDealTerms {
     endsOn?: string;
 }
 
-export interface GoodDealItem {
+/** What the detail screen of a brand gave: limits, the brand notice and its reading. */
+export interface GoodDealDetail {
+    /** Present only for brands whose detail screen was read (rate 10% or more). */
+    terms?: GoodDealTerms;
+    /** Body of the `<브랜드> 유의사항` section, public terms text only. */
+    notices?: string[];
+    /** Conditions read from [notices]. Set by the server. */
+    noticeAnalysis?: GoodDealNoticeAnalysis;
+}
+
+export interface GoodDealItem extends GoodDealDetail {
     brand: string;
     rate: number;
     /** Under maintenance on the GoodDeal home, so the voucher cannot be bought today. */
     paused?: true;
-    /** Present only for brands whose detail screen was read (rate 10% or more). */
-    terms?: GoodDealTerms;
-    /** Limits read on an earlier day and kept because the rate has not changed. Set by the server. */
-    carried?: { terms: GoodDealTerms; observedAt: string };
+    /** Detail read on an earlier day and kept because the rate has not changed. Set by the server. */
+    carried?: GoodDealDetail & { observedAt: string };
 }
 
 export interface GoodDealObservation {
@@ -142,15 +151,21 @@ export function parseGoodDealUpload(body: Record<string, unknown>): GoodDealObse
         if (PERSONAL_MARKERS.some(marker => brand.includes(marker))) {
             throw badRequest('개인 표시가 있는 항목은 받을 수 없습니다.');
         }
-        if (item.terms !== undefined && body.parserVersion !== TERMS_PARSER_VERSION) {
+        if ((item.terms !== undefined || item.notices !== undefined) && body.parserVersion !== TERMS_PARSER_VERSION) {
             throw badRequest(`상세 한도는 파서 v${TERMS_PARSER_VERSION}만 보낼 수 있습니다.`);
         }
         const terms = item.terms === undefined ? undefined : parseTerms(item.terms);
+        // Notice text leaves the phone only as public terms; anything else means the filter failed.
+        if (item.notices !== undefined && !isNoticeList(item.notices)) {
+            throw badRequest('유의사항 형식이 올바르지 않습니다.');
+        }
+        const notices = item.notices as string[] | undefined;
         return {
             brand,
             rate: item.rate,
             ...(brand !== trimmed && { paused: true as const }),
             ...(terms && { terms }),
+            ...(notices && { notices }),
         };
     });
     const structure = body.structure ?? [];
@@ -239,28 +254,46 @@ const termsText = (terms: GoodDealTerms) => [
 const evidenceText = (item: GoodDealItem) => `${item.brand} ${item.rate}% 할인`;
 const evidenceLine = (item: GoodDealItem) => {
     if (item.paused) return `${item.brand} 점검 중`;
-    if (item.terms) return `${evidenceText(item)} · ${termsText(item.terms)}`;
-    if (item.carried) {
-        return `${evidenceText(item)} · ${termsText(item.carried.terms)} (${kstDate(item.carried.observedAt)} 상세)`;
-    }
-    return evidenceText(item);
+    const detail = itemDetail(item);
+    const terms = detail?.terms && termsText(detail.terms);
+    if (!terms) return evidenceText(item);
+    return item.carried && !hasOwnDetail(item)
+        ? `${evidenceText(item)} · ${terms} (${kstDate(item.carried.observedAt)} 상세)`
+        : `${evidenceText(item)} · ${terms}`;
 };
+
+/** The notice lines of an item, kept in the document so that quotes from them can be checked. */
+const noticeLines = (item: GoodDealItem) => (itemDetail(item)?.notices ?? [])
+    .map(line => `${item.brand} 유의사항 · ${line}`);
 
 const kstDate = (iso: string) => {
     const kst = new Date(new Date(iso).getTime() + 9 * 60 * 60 * 1_000);
     return `${kst.getUTCMonth() + 1}월 ${kst.getUTCDate()}일`;
 };
 
-/** The limits an offer uses, with where they came from. */
-const itemTerms = (item: GoodDealItem) => item.terms
-    ? { terms: item.terms, label: '굿딜 상세 화면 기준' }
-    : item.carried
-        ? { terms: item.carried.terms, label: `${kstDate(item.carried.observedAt)} 굿딜 상세 화면 기준` }
-        : undefined;
+const hasOwnDetail = (item: GoodDealDetail) => Boolean(item.terms || item.notices);
 
-const termsNote = (source: NonNullable<ReturnType<typeof itemTerms>>) => (
-    `${source.label} ${termsText(source.terms)} 할인이에요. 상품권 조건은 바뀔 수 있으니 굿딜 화면에서 확인하세요.`
-);
+/** The detail an offer uses, with where it came from. */
+const itemDetail = (item: GoodDealItem): (GoodDealDetail & { label: string }) | undefined => {
+    if (hasOwnDetail(item)) {
+        return { terms: item.terms, notices: item.notices, noticeAnalysis: item.noticeAnalysis, label: '굿딜 상세 화면 기준' };
+    }
+    if (!item.carried) return undefined;
+    return { ...item.carried, label: `${kstDate(item.carried.observedAt)} 굿딜 상세 화면 기준` };
+};
+
+/** Built from checked values only; no model-written sentence reaches the user. */
+const detailNote = (detail: NonNullable<ReturnType<typeof itemDetail>>) => {
+    const terms = detail.terms && termsText(detail.terms);
+    const analysis = detail.noticeAnalysis;
+    return [
+        terms ? `${detail.label} ${terms} 할인이에요.` : '굿딜 상품권은 보통 1회 50만원까지 쓸 수 있어요.',
+        analysis?.noStacking && '통신사·카드 등 다른 제휴 할인과 같이 쓸 수 없어요.',
+        analysis?.excludedItems.length && `살 수 없는 품목: ${analysis.excludedItems.join(', ')}.`,
+        analysis?.excludedStores.length && `일부 매장 제외: ${analysis.excludedStores.join(', ')}.`,
+        '상품권 조건은 바뀔 수 있으니 굿딜 화면에서 확인하세요.',
+    ].filter(Boolean).join(' ');
+};
 
 // The offer ends at the end of its last day in Korea.
 const endOfKstDay = (day: string) => new Date(`${day}T23:59:59+09:00`).toISOString();
@@ -292,7 +325,7 @@ export function goodDealSourceDocument(
         sourceUrl: GOODDEAL_HOME_URL,
         mediaType: 'application/json',
         rawContent,
-        extractedText: observation.items.map(evidenceLine).join('\n'),
+        extractedText: observation.items.flatMap(item => [evidenceLine(item), ...noticeLines(item)]).join('\n'),
         contentHash: createHash('sha256').update(rawContent).digest('hex'),
         responseMetadata,
     };
@@ -328,9 +361,12 @@ export function goodDealPromotions(observation: GoodDealObservation): ParsedProm
     return observation.items.filter(item => !item.paused).map(item => {
         const resolved = resolveOfficialBrand(item.brand)!;
         const sourceKey = goodDealSourceKey(item.brand);
-        const source = itemTerms(item);
-        const terms = source?.terms;
-        const defaultCap = Math.floor(GOODDEAL_MAX_USE_AMOUNT * item.rate / 100);
+        const detail = itemDetail(item);
+        const terms = detail?.terms;
+        const analysis = detail?.noticeAnalysis;
+        // The notice can only lower the per-use amount (see GoodDealNoticeAnalysis).
+        const maxUse = Math.min(GOODDEAL_MAX_USE_AMOUNT, analysis?.maxPayment?.amount ?? GOODDEAL_MAX_USE_AMOUNT);
+        const defaultCap = Math.floor(maxUse * item.rate / 100);
         return {
             sourceKey,
             evidence: evidenceLine(item),
@@ -339,13 +375,16 @@ export function goodDealPromotions(observation: GoodDealObservation): ParsedProm
             semanticScopeLocked: true,
             // Limits go when the rate changes or the last detail read is too old.
             limitsMayLapse: true,
+            ...(analysis?.noStacking && {
+                fieldEvidence: { 'compatibility.exclusiveWithOtherProviders': [analysis.noStacking.quote] },
+            }),
             ...(resolved.discoveredBrand && { discoveredBrand: resolved.discoveredBrand }),
             offer: {
                 providerId: GOODDEAL_PROVIDER_ID,
                 layer: 'PAY',
                 title: evidenceText(item),
-                description: terms
-                    ? '카카오페이 굿딜 홈의 할인율과 브랜드 상세 화면의 한도를 관측했습니다.'
+                description: detail
+                    ? '카카오페이 굿딜 홈의 할인율과 브랜드 상세 화면의 한도·유의사항을 관측했습니다.'
                     : '카카오페이 굿딜 홈에서 관측한 할인율입니다. 상품권의 한도와 기간은 브랜드 상세 화면에만 있어 확인하지 않았습니다.',
                 brandIds: [resolved.id],
                 categoryIds: [],
@@ -360,11 +399,12 @@ export function goodDealPromotions(observation: GoodDealObservation): ParsedProm
                     amountBasis: 'REMAINING_AMOUNT',
                     applicabilityScope: 'STORE_WIDE',
                     calculationMode: 'CALCULABLE',
-                    requiredNote: source ? termsNote(source) : GOODDEAL_NOTE,
+                    requiredNote: detail ? detailNote(detail) : GOODDEAL_NOTE,
                 },
                 compatibility: {
                     requiredPayProviderIds: [GOODDEAL_PROVIDER_ID],
                     exclusiveGroup: sourceKey,
+                    ...(analysis?.noStacking && { exclusiveWithOtherProviders: true }),
                 },
                 limitConfig: terms?.dailyCount !== undefined ? { dailyCount: terms.dailyCount } : {},
                 ...(terms?.endsOn !== undefined && { endsAt: endOfKstDay(terms.endsOn) }),
@@ -378,7 +418,7 @@ export function goodDealPromotions(observation: GoodDealObservation): ParsedProm
 // How long limits read on the detail screen are kept while later reads miss them.
 const MAX_CARRIED_TERMS_AGE_MS = 7 * 24 * 60 * 60 * 1_000;
 
-type StoredItem = { brand: string; rate: number; terms?: GoodDealTerms; carried?: GoodDealItem['carried'] };
+type StoredItem = GoodDealDetail & { brand: string; rate: number; carried?: GoodDealItem['carried'] };
 
 const storedItems = (rawContent: string): StoredItem[] => {
     try {
@@ -410,16 +450,21 @@ export function withCarriedGoodDealTerms(
     const today = new Date(observation.observedAt.getTime() + 9 * 60 * 60 * 1_000).toISOString().slice(0, 10);
     let changed = false;
     const items = observation.items.map(item => {
-        if (item.terms || item.paused) return item;
+        if (hasOwnDetail(item) || item.paused) return item;
         const before = previous.get(normalizeOfficialBrandName(item.brand));
         if (!before || before.rate !== item.rate) return item;
-        const carried = before.terms
-            ? { terms: before.terms, observedAt: last.observedAt.toISOString() }
+        const carried = hasOwnDetail(before)
+            ? {
+                ...(before.terms && { terms: before.terms }),
+                ...(before.notices && { notices: before.notices }),
+                ...(before.noticeAnalysis && { noticeAnalysis: before.noticeAnalysis }),
+                observedAt: last.observedAt.toISOString(),
+            }
             : before.carried;
         if (!carried) return item;
         const age = observation.observedAt.getTime() - new Date(carried.observedAt).getTime();
         if (age > MAX_CARRIED_TERMS_AGE_MS) return item;
-        if (carried.terms.endsOn !== undefined && carried.terms.endsOn < today) return item;
+        if (carried.terms?.endsOn !== undefined && carried.terms.endsOn < today) return item;
         changed = true;
         return { ...item, carried };
     });

@@ -15,7 +15,8 @@ export interface PromotionAuditDocument {
 
 const HIGH_RISK_PATH = /^(providerId|usageGroupId|layer|brandIds|categoryIds|channels|startsAt|endsAt|certainty|action(?:\.|$)|condition\.(?:amountBasis|applicabilityScope|calculationMode|headlineEligible|eligibleItemSummary|minSpend|telecomTiers|telecomModes|daysOfWeek|requiredInputs|requiredSubscriptionProducts|requiresCoupon|requiresEnrollment|firstPaymentOnly|confirmationRequired|itemSpecific)|compatibility(?:\.|$)|limitConfig(?:\.|$))/;
 
-const LAPSING_LIMIT_PATH = /^(endsAt|limitConfig(?:\.|$))/;
+// Read on the detail screen or its notice; they go when the event changes.
+const LAPSING_LIMIT_PATH = /^(endsAt|limitConfig(?:\.|$)|compatibility\.exclusiveWithOtherProviders$)/;
 
 const COVERAGE_PATHS = [
     'layer',

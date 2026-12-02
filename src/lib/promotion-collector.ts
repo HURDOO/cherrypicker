@@ -1790,6 +1790,17 @@ const GOODDEAL_HISTORY_LIMIT = 60;
  * maintenance counts as present for the gate, but its offer is hidden at once because the voucher
  * cannot be bought; it is published again when the brand comes back.
  */
+/** Raw contents of recent GoodDeal documents, newest first, for reusing notice readings. */
+export function recentGoodDealDocumentContents() {
+    return db.select({ rawContent: promotionSourceDocuments.rawContent })
+        .from(promotionSourceDocuments)
+        .where(eq(promotionSourceDocuments.collectionSourceId, GOODDEAL_SOURCE_ID))
+        .orderBy(desc(promotionSourceDocuments.collectedAt))
+        .limit(GOODDEAL_HISTORY_LIMIT)
+        .all()
+        .map(document => document.rawContent);
+}
+
 export function ingestGoodDealObservation(
     uploaded: GoodDealObservation,
     options: { now?: Date } = {},
