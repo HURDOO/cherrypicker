@@ -322,27 +322,25 @@ export function getPayChoiceActions(
     return actions;
 }
 
-// Samsung Wallet 6.1.16's card payment screen (`.pay.SimplePayActivity`), checked on the
-// owner's phone on 2026-12-02. See docs/payment-app-deeplinks-2026-10.md section 8.
+// Samsung Wallet 6.1.16's home, checked on the owner's phone on 2026-12-02 (cold and warm).
+// On that phone the home is the pay screen: the card comes up and asks for a fingerprint.
+// `samsungpay://simplepay` reaches the pay screen activity but crashes it, since that screen
+// expects extras from the side key or home handle. See docs/payment-app-deeplinks-2026-10.md section 8.
 const SAMSUNG_PAY_CARD_LINK: PaymentAppLink = {
     mode: 'SAMSUNG_PAY',
     label: '삼성페이',
     scheme: 'samsungpay',
-    path: 'simplepay',
+    path: 'launch?action=main',
 };
 
 /**
  * What '카드로 내기' opens: Samsung Pay on Android, where Samsung Wallet is the usual way to pay
- * a card by phone. A link cannot pick the card, so the user swipes to it.
+ * a card by phone. A link cannot pick the card, so the picker tells the user which card to pick.
  * Other platforms have no verified link and keep the plain card button.
  */
-export function cardPayAction(platform: PaymentAppPlatform, cardName?: string): PaymentAppAction | undefined {
+export function cardPayAction(platform: PaymentAppPlatform): PaymentAppAction | undefined {
     if (platform !== 'android') return undefined;
-    return {
-        appId: 'samsungwallet',
-        links: [SAMSUNG_PAY_CARD_LINK],
-        hint: `삼성페이에서 ${cardName ?? '추천 카드'}로 넘겨서 결제하세요.`,
-    };
+    return { appId: 'samsungwallet', links: [SAMSUNG_PAY_CARD_LINK] };
 }
 
 /** The one link a button opens: the saved mode when the app has it, otherwise its first link. */

@@ -684,6 +684,9 @@
   - 주소 생성·버튼 선택의 회귀 테스트와 `npm run lint`, `npm test`, `npm run build`가 통과한다.
   - 데스크톱·모바일 폭 브라우저에서 결제수단 줄, 버튼 주소, 앱 없음 안내, 가로 넘침을 확인한다.
   - 실기기 Chrome에서 '카드로 내기'가 삼성페이 결제 화면(또는 확인된 가장 가까운 화면)을 연다(사용자 확인).
+- 진행 기록 (2026-12-02):
+  - 조사: 노트북 원격 세션에서 intent filter·APK 문자열을 읽고(사용자 확인 후 전달), 승인받은 주소를 `am start`로 시험했다. `samsungpay://simplepay`는 결제 화면 Activity에 닿지만 앱이 충돌한다. `samsungpay://launch?action=main`은 COLD·WARM 모두 월렛 홈(이 기기에서는 카드와 지문 요청이 뜨는 결제 화면)을 연다. 기록은 [결제 앱 딥링크 8절](./payment-app-deeplinks-2026-10.md), 전체 링크 목록은 [삼성월렛 링크 목록](./samsung-wallet-links-2026-12.md).
+  - 구현: Android의 '카드로 내기'가 `launch?action=main`으로 삼성월렛을 여는 버튼이 됐다(`cardPayAction`·`samsungwallet` 앱, `src/utils/paymentAppLinks.ts`, `src/components/payment/PaymentAppButtons.tsx`). 앱이 없으면 `/app-missing`, 숨기기는 다른 앱 버튼과 같다. iOS·데스크톱은 그대로다. 결제수단 줄은 지금처럼 등록한 페이가 있을 때만 보인다.
 
 ## [~] TASK-31 — iPhone에서 '카드로 내기'로 애플페이(지갑) 열기
 

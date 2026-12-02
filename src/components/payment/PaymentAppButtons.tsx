@@ -389,7 +389,7 @@ export function PaymentMethodPicker({
     const payIds = (Object.keys(actions) as PaymentPayId[])
         .filter(payId => !preferences.hiddenAppIds.includes(actions[payId]!.appId));
     if (platform === 'other' || payIds.length === 0) return null;
-    const walletAction = cardPayAction(platform, cardName);
+    const walletAction = cardPayAction(platform);
     const cardAction = walletAction && !preferences.hiddenAppIds.includes(walletAction.appId)
         ? walletAction
         : undefined;

@@ -268,11 +268,10 @@ describe('payment app links', () => {
     });
 
     it('opens Samsung Pay from 카드로 내기 on Android only, falling back to the app-missing page', () => {
-        const action = cardPayAction('android', '신한카드 Deep Dream');
+        const action = cardPayAction('android');
         expect(action?.appId).toBe('samsungwallet');
-        expect(action?.hint).toContain('신한카드 Deep Dream');
         expect(buildPaymentAppHref('samsungwallet', action!.links[0], 'android', 'https://x.kr')).toBe(
-            'intent://simplepay#Intent;scheme=samsungpay;package=com.samsung.android.spay;' +
+            'intent://launch?action=main#Intent;scheme=samsungpay;package=com.samsung.android.spay;' +
             'S.browser_fallback_url=https%3A%2F%2Fx.kr%2Fapp-missing%3Fapp%3Dsamsungwallet;end'
         );
         expect(cardPayAction('ios')).toBeUndefined();

@@ -242,3 +242,19 @@ intent://goOnePassMenu#Intent;scheme=mponepass;package=com.tms;S.browser_fallbac
 - KT [바코드]: `.BankPayNoMainCardViewControl`이 열린다. 내보내지 않은 화면이고 `KPAY_BROADCAST` 권한이 걸려 있어 앱 밖에서 열 수 없다. KT 위젯(`.WidgetProvider` 1~3)은 누르지 않았다. 위젯이 같은 화면을 연다 해도 웹에서 부를 길은 없다.
 - 결론: 두 앱 모두 웹에서 바코드로 바로 가는 주소가 없다. 지금의 앱 홈 + 누를 곳 안내를 유지한다.
 - 후속(2026-12-02, 사용자 결정): KT·U+는 바코드 번호가 바뀌지 않으므로 결제 단계에서 저장한 번호로 바코드를 직접 그리고, 위 앱 링크는 보조로만 쓴다([결정](./DECISIONS.md)).
+
+## 8. 삼성월렛 — '카드로 내기' (2026-12-02, TASK-30)
+- 기기·앱: 같은 Galaxy Z Fold7, 삼성월렛 `com.samsung.android.spay` 6.1.16. 노트북 원격 세션이 adb로 시험했고, 명령마다 사용자가 승인했다. 화면은 사용자가 직접 보고 알려 줬다. 웹에서 부를 수 있는 주소 전체와 APK 문자열은 [삼성월렛 링크 목록](./samsung-wallet-links-2026-12.md)에 있다.
+- 시험(`am start -a VIEW -c BROWSABLE`):
+
+| 주소 | 모드 | 열린 Activity | 사용자가 본 화면 |
+|---|---|---|---|
+| `samsungpay://simplepay` | COLD·WARM | `.pay.SimplePayActivity` | 아무것도 안 뜸. 앱이 `onCreate`에서 충돌하고 다시 켜짐(홈 간편결제 손잡이가 1초쯤 깜빡임) |
+| `samsungpay://launch?action=main` | COLD | `.ui.SpayMainActivity` → `.ui.HomeContainerActivity` | 월렛 홈. 이 기기는 홈이 결제 화면이라 카드가 올라오고 지문을 요청함. 충돌 없음 |
+| `samsungpay://launch?action=main` | WARM | 같음 | COLD와 같음 |
+| `samsungwallet://simplepay` | - | - | 같은 `SimplePayActivity`로 가서 같은 충돌이 날 것으로 보고 사용자가 건너뜀 |
+
+- `simplepay` 충돌: `ArrayIndexOutOfBoundsException` in `CommonSimplePayActivity.isFromSideKey`. 사이드키·홈 손잡이 같은 내부 경로가 넣는 값을 기대한다. 시험 동안 충돌 기록이 28건 쌓였다(재시작 반복). 웹에서 쓰지 않는다.
+- `am force-stop`을 하면 홈 간편결제 손잡이(`HintService`)도 사라지고 앱을 한 번 열어야 돌아온다.
+- 결론: '카드로 내기'는 `intent://launch?action=main#Intent;scheme=samsungpay;package=com.samsung.android.spay;S.browser_fallback_url=…/app-missing?app=samsungwallet;end`로 연다. 카드는 지정할 수 없다(`action=selectcard&cardid=`의 값은 기기별 카드 식별값으로 보여 시험하지 않음). 홈이 결제 화면이 아닌 설정의 기기에서는 월렛 홈이 열릴 수 있다.
+- 확인하지 못한 것: 폰 Chrome에서 `intent://` 버튼을 직접 누른 동작, 삼성월렛이 없는 기기의 fallback.
