@@ -115,9 +115,15 @@ describe('payment app actions', () => {
         const [action] = getPaymentAppActions(goodDeal, 'PAY', { goodDealId: 'brd-6a62c889-d0cc4e-54edb880c2' });
         expect(action.links[0].label).toBe('굿딜');
         expect(action.hint).toContain('바로 열려요');
-        for (const platform of ['android', 'ios', 'other'] as const) {
-            expect(buildPaymentAppHref('kakaopay', action.links[0], platform, 'https://example.test')).toBe(checked);
-        }
+        expect(buildPaymentAppHref('kakaopay', action.links[0], 'other', 'https://example.test')).toBe(checked);
+        // Phones skip the share page and open what it forwards to; Android falls back to the share page.
+        const query = checked.split('?').slice(1).join('?');
+        expect(buildPaymentAppHref('kakaopay', action.links[0], 'ios', 'https://example.test'))
+            .toBe(`kakaotalk://kakaopay/payweb?${query}`);
+        expect(buildPaymentAppHref('kakaopay', action.links[0], 'android', 'https://example.test')).toBe(
+            `intent://kakaopay/payweb?${query}` +
+            `#Intent;scheme=kakaotalk;package=com.kakao.talk;S.browser_fallback_url=${encodeURIComponent(checked)};end`,
+        );
         // Brands without a known id keep the GoodDeal home.
         const [other] = getPaymentAppActions(goodDeal, 'PAY', {});
         expect(other.links[0].scheme).toBe('kakaopay');

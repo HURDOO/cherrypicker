@@ -47,6 +47,11 @@ export interface PaymentAppLink {
     path: string;
     /** The app maker's own web link that opens the app itself, so no intent wrapper is added. */
     asIs?: true;
+    /**
+     * The app link that web link ends up opening, used directly on phones. Android keeps the web
+     * link as its fallback; iOS has none, which loses nothing when the web link only forwards here.
+     */
+    app?: { appId: PaymentAppId; scheme: string; path: string };
 }
 
 export interface PaymentAppAction {
@@ -172,10 +177,15 @@ const GOODDEAL_HOME_PATH = 'payweb?url=https%3A%2F%2Fgood-deal-web.kakaopay.com%
  * The brand's GoodDeal payment page, in the form KakaoPay's share link redirects to, without its
  * share-channel tag. Opened as a plain https link, as checked on the owner's phone on 2026-12-02.
  */
-function goodDealBrandPath(goodDealId: string): string {
+/**
+ * The query of KakaoPay's own share link for a brand's GoodDeal page. That share page
+ * (link.kakaopay.com/u/payweb) only forwards it to `kakaotalk://kakaopay/payweb` on every OS (its
+ * link-web build 4fe6256, read on 2026-12-04), so phones can skip the page.
+ */
+function goodDealBrandQuery(goodDealId: string): string {
     const page = `https://good-deal-web.kakaopay.com/payment/${goodDealId}` +
         '?appType=KAKAOPAY&back_funnel=HOME&isAuth=false&lockStatus=false';
-    return `link.kakaopay.com/u/payweb?url=${encodeURIComponent(page)}&bg_color=bg_grey&navigation=hide`;
+    return `url=${encodeURIComponent(page)}&bg_color=bg_grey&navigation=hide`;
 }
 
 /** GoodDeal brand ids look like `brd-6a62c889-d0cc4e-54edb880c2` or a full `brd-<uuid>`. */
@@ -192,7 +202,14 @@ export function goodDealAction(goodDealId?: string): PaymentAppAction {
         return {
             appId: 'kakaopay',
             title: '카카오페이',
-            links: [{ mode: 'CODE', label: '굿딜', scheme: 'https', path: goodDealBrandPath(goodDealId), asIs: true }],
+            links: [{
+                mode: 'CODE',
+                label: '굿딜',
+                scheme: 'https',
+                path: `link.kakaopay.com/u/payweb?${goodDealBrandQuery(goodDealId)}`,
+                asIs: true,
+                app: { appId: 'kakaotalk', scheme: 'kakaotalk', path: `kakaopay/payweb?${goodDealBrandQuery(goodDealId)}` },
+            }],
             hint: '이 브랜드의 굿딜 결제 화면이 바로 열려요. 키오스크나 포스기에서 바코드를 스캔하세요.',
         };
     }
@@ -374,6 +391,13 @@ export function buildPaymentAppHref(
     platform: PaymentAppPlatform,
     origin: string,
 ): string {
+    if (platform === 'ios' && link.app) return `${link.app.scheme}://${link.app.path}`;
+    if (platform === 'android' && link.app) {
+        const direct = link.app;
+        return `intent://${direct.path}#Intent;scheme=${direct.scheme};` +
+            `package=${PAYMENT_APPS[direct.appId].androidPackage};` +
+            `S.browser_fallback_url=${encodeURIComponent(`${link.scheme}://${link.path}`)};end`;
+    }
     if (platform !== 'android' || link.asIs) return `${link.scheme}://${link.path}`;
     const fallback = encodeURIComponent(`${origin}${appMissingPath(appId)}`);
     return `intent://${link.path}#Intent;scheme=${link.scheme};` +
