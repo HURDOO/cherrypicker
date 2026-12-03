@@ -52,6 +52,11 @@ export interface PaymentAppLink {
      * link as its fallback; iOS has none, which loses nothing when the web link only forwards here.
      */
     app?: { appId: PaymentAppId; scheme: string; path: string };
+    /**
+     * On Android only, a different app to try first, falling back to `fallbackUrl` (https, which
+     * Chrome requires) when it is missing. Other platforms keep the link itself.
+     */
+    androidApp?: { appId: PaymentAppId; scheme: string; path: string; fallbackUrl: string };
 }
 
 export interface PaymentAppAction {
@@ -182,6 +187,14 @@ const GOODDEAL_HOME_PATH = 'payweb?url=https%3A%2F%2Fgood-deal-web.kakaopay.com%
  * (link.kakaopay.com/u/payweb) only forwards it to `kakaotalk://kakaopay/payweb` on every OS (its
  * link-web build 4fe6256, read on 2026-12-04), so phones can skip the page.
  */
+/**
+ * KakaoPay's own web link that forwards `/u/<path>` to `kakaotalk://kakaopay/<path>` (its link-web
+ * build 4fe6256, read on 2026-12-04), usable where only https is allowed.
+ */
+function kakaoTalkPayWebLink(talkPath: string): string {
+    return `https://link.kakaopay.com/u/${talkPath}`;
+}
+
 function goodDealBrandQuery(goodDealId: string): string {
     const page = `https://good-deal-web.kakaopay.com/payment/${goodDealId}` +
         '?appType=KAKAOPAY&back_funnel=HOME&isAuth=false&lockStatus=false';
@@ -230,30 +243,32 @@ function payAction(combination: BenefitCombination, goodDealId?: string): Paymen
         return goodDealAction(goodDealId);
     }
     if (combination.payProviderId === 'kakaopay') {
-        // Through KakaoTalk, which almost everyone has, rather than the separate KakaoPay app.
-        // Its payment screen opens on pay money, so card payments need a switch in the app.
-        const hint = combination.fundingType === 'CARD'
-            ? card
-                ? `카카오페이 결제 화면은 페이머니로 열려요. ${card}로 바꿔서 결제하세요.`
-                : '카카오페이 결제 화면은 페이머니로 열려요. 추천 카드로 바꿔서 결제하세요.'
-            : combination.fundingType === 'MONEY'
-                ? '카카오톡에서 페이머니 결제 화면이 열려요.'
-                : undefined;
-        if (!hint) return undefined;
+        if (combination.fundingType !== 'CARD' && combination.fundingType !== 'MONEY') return undefined;
+        // KakaoTalk, which almost everyone has, opens KakaoPay on pay money. For cards Android
+        // first tries the KakaoPay app, which starts on a registered card (checked 2026-10), and
+        // falls back to KakaoTalk for people who pay only there. Picking the card itself needs a
+        // per-user `kard_key` the web cannot get, and iOS has no fallback, so it stays on KakaoTalk.
+        const byCard = combination.fundingType === 'CARD';
+        const link = (mode: PaymentAppMode, label: string, talkPath: string, appPath: string): PaymentAppLink => ({
+            mode,
+            label,
+            scheme: 'kakaotalk',
+            path: `kakaopay/${talkPath}`,
+            ...(byCard && { androidApp: { appId: 'kakaopay', scheme: 'kakaopay', path: appPath, fallbackUrl: kakaoTalkPayWebLink(talkPath) } }),
+        });
         return {
             appId: 'kakaotalk',
             payId: 'kakaopay',
             title: '카카오페이',
             links: [
-                { mode: 'CODE', label: '바코드', scheme: 'kakaotalk', path: 'kakaopay/offline' },
-                {
-                    mode: 'SAMSUNG_PAY',
-                    label: '삼성페이',
-                    scheme: 'kakaotalk',
-                    path: 'kakaopay/offline?screen=spay',
-                },
+                link('CODE', '바코드', 'offline', 'payment/offline'),
+                link('SAMSUNG_PAY', '삼성페이', 'offline?screen=spay', 'payment/spay'),
             ],
-            hint,
+            hint: !byCard
+                ? '카카오톡에서 페이머니 결제 화면이 열려요.'
+                : card
+                    ? `결제 카드를 ${card}로 바꿔 결제하세요.`
+                    : '결제 카드를 추천 카드로 바꿔 결제하세요.',
         };
     }
     if (combination.payProviderId === 'naverpay') {
@@ -391,6 +406,12 @@ export function buildPaymentAppHref(
     platform: PaymentAppPlatform,
     origin: string,
 ): string {
+    if (platform === 'android' && link.androidApp) {
+        const first = link.androidApp;
+        return `intent://${first.path}#Intent;scheme=${first.scheme};` +
+            `package=${PAYMENT_APPS[first.appId].androidPackage};` +
+            `S.browser_fallback_url=${encodeURIComponent(first.fallbackUrl)};end`;
+    }
     if (platform === 'ios' && link.app) return `${link.app.scheme}://${link.app.path}`;
     if (platform === 'android' && link.app) {
         const direct = link.app;

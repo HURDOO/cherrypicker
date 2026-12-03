@@ -42,7 +42,7 @@ const combination = (overrides: Partial<BenefitCombination>): BenefitCombination
 });
 
 describe('payment app actions', () => {
-    it('opens KakaoPay through KakaoTalk for both card and pay money, asking to switch cards', () => {
+    it('opens KakaoPay card payments in the KakaoPay app on Android with a KakaoTalk fallback', () => {
         const card = getPaymentAppActions(
             combination({ payProviderId: 'kakaopay', fundingType: 'CARD', cardName: '신한 SOL트래블' }),
             'PAY',
@@ -50,11 +50,21 @@ describe('payment app actions', () => {
         expect(card).toHaveLength(1);
         expect(card[0].appId).toBe('kakaotalk');
         expect(card[0].title).toBe('카카오페이');
-        expect(card[0].links.map(link => `${link.scheme}://${link.path}`)).toEqual([
+        expect(card[0].hint).toContain('결제 카드를 신한 SOL트래블로 바꿔 결제하세요.');
+        const hrefs = (platform: 'android' | 'ios') =>
+            card[0].links.map(link => buildPaymentAppHref('kakaotalk', link, platform, 'https://example.test'));
+        // The KakaoPay app starts on a registered card; without it KakaoPay's own web link goes to KakaoTalk.
+        expect(hrefs('android')).toEqual([
+            'intent://payment/offline#Intent;scheme=kakaopay;package=com.kakaopay.app;' +
+                `S.browser_fallback_url=${encodeURIComponent('https://link.kakaopay.com/u/offline')};end`,
+            'intent://payment/spay#Intent;scheme=kakaopay;package=com.kakaopay.app;' +
+                `S.browser_fallback_url=${encodeURIComponent('https://link.kakaopay.com/u/offline?screen=spay')};end`,
+        ]);
+        // iOS has no fallback, so it stays on KakaoTalk.
+        expect(hrefs('ios')).toEqual([
             'kakaotalk://kakaopay/offline',
             'kakaotalk://kakaopay/offline?screen=spay',
         ]);
-        expect(card[0].hint).toContain('신한 SOL트래블로 바꿔서');
 
         const money = getPaymentAppActions(
             combination({ payProviderId: 'kakaopay', fundingType: 'MONEY' }),
@@ -209,7 +219,7 @@ describe('pay choices for a plain card payment', () => {
         );
         expect(Object.keys(choices ?? {})).toEqual(['kakaopay', 'naverpay']);
         expect(choices?.kakaopay?.payId).toBe('kakaopay');
-        expect(choices?.kakaopay?.hint).toContain('신한 Deep Dream로 바꿔서');
+        expect(choices?.kakaopay?.hint).toContain('결제 카드를 신한 Deep Dream로 바꿔 결제하세요.');
         expect(choices?.naverpay?.links.map(link => link.mode)).toEqual(['CODE', 'SAMSUNG_PAY']);
         expect(getPayChoiceActions(combination({ cardId: 'shinhan' }), [])).toEqual({});
     });
