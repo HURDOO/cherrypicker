@@ -147,7 +147,7 @@ export function AmountPicker({ input, ownedCards, demo, month, onRecord }: {
                                         ))}
                                         {membershipPartners.some(providerId => !discounts.some(step => step.providerId === providerId)) &&
                                             <p className="mt-1 text-xs text-slate-600">대상 상품에 한해 할인·적립</p>}
-                                        {!context.isOnline && <PaymentAppButtons preview actions={getPaymentAppActions(result, 'DISCOUNT', { membershipPartners })} onOpen={onOpenApp(range.from)} />}
+                                        {!context.isOnline && <PaymentAppButtons preview actions={getPaymentAppActions(result, 'DISCOUNT', { membershipPartners })} />}
                                     </div>}
                                     <div><StepTitle number={showMembership ? 2 : 1} title="결제" />
                                         <p className="mt-2 text-lg font-extrabold">{[result.payProviderName, getFundingLabel(result)].filter(Boolean).join(' · ')}</p>
