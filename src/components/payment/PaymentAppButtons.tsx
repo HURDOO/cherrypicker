@@ -505,14 +505,14 @@ export function PaymentMethodPicker({
             >
                 {shown.map(renderMethod)}
             </div>
-            <div className="flex items-center justify-between gap-2">
-                <p className="text-[10px] font-bold opacity-70">
-                    {cardAction ? '삼성페이·페이 앱' : '페이 앱'}에서는 {cardName ?? '추천 카드'}로 결제하세요.
-                </p>
-                {methods.length > 1 && (
+            {methods.length > 1 && (
+                <div className="flex justify-center">
                     <MoreMethodsToggle expanded={expanded} onToggle={() => setExpanded(!expanded)} />
-                )}
-            </div>
+                </div>
+            )}
+            <p className="text-[10px] font-bold opacity-70">
+                {cardAction ? '삼성페이·페이 앱' : '페이 앱'}에서는 {cardName ?? '추천 카드'}로 결제하세요.
+            </p>
             {notOpenedAppId && (
                 <AppMissingNotice
                     appId={notOpenedAppId}
@@ -569,16 +569,14 @@ export function PayChoicePreview({
     return (
         <>
             <PaymentAppButtons preview actions={shown} onOpen={onOpen} />
-            <div className="mt-2 flex items-center justify-between gap-2">
-                <p className="font-system text-[10px] text-slate-600">
-                    {shown.some(action => action.payId)
-                        ? '앱에서 연결 카드와 혜택 적용 여부를 확인하세요'
-                        : ''}
-                </p>
-                {actions.length > 1 && (
+            {actions.length > 1 && (
+                <div className="mt-1 flex justify-center">
                     <MoreMethodsToggle expanded={expanded} onToggle={() => setExpanded(!expanded)} />
-                )}
-            </div>
+                </div>
+            )}
+            {shown.some(action => action.payId) && (
+                <p className="mt-1 font-system text-[10px] text-slate-600">앱에서 연결 카드와 혜택 적용 여부를 확인하세요</p>
+            )}
         </>
     );
 }
